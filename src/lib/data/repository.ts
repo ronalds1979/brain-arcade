@@ -491,6 +491,7 @@ export const repository = {
           category: game.category,
           cover_color: game.cover_color,
           is_public: game.is_public,
+          randomize_answers: Boolean(game.randomize_answers),
           updated_at: now,
         })
         .eq('id', game.id)
@@ -565,6 +566,7 @@ export const repository = {
           category: source.category,
           cover_color: source.cover_color,
           is_public: false,
+          randomize_answers: Boolean(source.randomize_answers),
         })
         .select('*')
         .single();
@@ -633,6 +635,15 @@ export const repository = {
   async createSession(gameId: string, hostId: string): Promise<GameSession> {
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseBrowserClient()!;
+      const { data: gameMeta } = await supabase
+        .from('games')
+        .select('randomize_answers')
+        .eq('id', gameId)
+        .maybeSingle();
+      const initialSettings = {
+        randomizeAnswers: Boolean(gameMeta?.randomize_answers),
+      };
+
       for (let attempt = 0; attempt < 5; attempt += 1) {
         const pin = generateGamePin();
         const { data, error } = await supabase
@@ -643,6 +654,7 @@ export const repository = {
             pin,
             status: 'LOBBY',
             current_question_index: 0,
+            settings: initialSettings,
           })
           .select('*')
           .single();
@@ -652,6 +664,7 @@ export const repository = {
     }
 
     const store = readLocalStore();
+    const gameMeta = store.games.find((g) => g.id === gameId);
     const existingPins = new Set(store.sessions.map((s) => s.pin));
     let pin = generateGamePin();
     while (existingPins.has(pin)) {
@@ -666,7 +679,9 @@ export const repository = {
       status: 'LOBBY',
       current_question_index: 0,
       question_started_at: null,
-      settings: {},
+      settings: {
+        randomizeAnswers: Boolean(gameMeta?.randomize_answers),
+      },
       created_at: new Date().toISOString(),
       ended_at: null,
     };

@@ -44,6 +44,7 @@ interface AnswerTilesProps {
   disabled?: boolean;
   submittedPayload?: AnswerPayload | null;
   revealCorrect?: boolean;
+  puzzleSeed?: string;
   onSubmit?: (payload: AnswerPayload) => void;
 }
 
@@ -53,6 +54,7 @@ export function AnswerTiles({
   disabled = false,
   submittedPayload = null,
   revealCorrect = false,
+  puzzleSeed,
   onSubmit,
 }: AnswerTilesProps) {
   const { dict, t } = useI18n();
@@ -65,9 +67,9 @@ export function AnswerTiles({
   const initialPuzzleOrder = useMemo(
     () =>
       question.type === 'puzzle'
-        ? getShuffledPuzzleOptions(question.options, question.id)
+        ? getShuffledPuzzleOptions(question.options, puzzleSeed ?? question.id)
         : question.options,
-    [question.id, question.options, question.type]
+    [puzzleSeed, question.id, question.options, question.type]
   );
 
   const [puzzleItems, setPuzzleItems] = useState(initialPuzzleOrder);

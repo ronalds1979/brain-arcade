@@ -152,6 +152,8 @@ export const enUS = {
     questionCopySuffix: '(Copy)',
     selectPrompt: 'Select or add a question to edit.',
     defaultQuestionPrompt: 'Question {index}',
+    randomizeAnswersLabel: 'Shuffle Choices',
+    randomizeAnswersHint: 'Randomize answer order on every new match',
   },
   questionTypes: {
     quiz: 'Classic Quiz',
@@ -261,6 +263,9 @@ export const enUS = {
     showLeaderboard: 'Show Leaderboard',
     nextQuestion: 'Next Question',
     hostAgain: 'Host Again',
+    randomizeTitle: 'Randomize Answer Choices',
+    randomizeSubtitle: 'Shuffles quiz answer order into a new sequence each time you play.',
+    randomizeOnBadge: 'Shuffled Choices',
   },
   play: {
     connecting: 'Connecting to Arcade Room...',

@@ -44,6 +44,7 @@ export type TimerPaceMode = 'standard' | 'extended' | 'relaxed' | 'untimed';
 
 export interface SessionSettings {
   timerPace?: TimerPaceMode;
+  randomizeAnswers?: boolean;
   [key: string]: unknown;
 }
 
@@ -70,6 +71,7 @@ export interface Game {
   category: string;
   cover_color: string;
   is_public: boolean;
+  randomize_answers?: boolean;
   created_at: string;
   updated_at: string;
   question_count?: number;

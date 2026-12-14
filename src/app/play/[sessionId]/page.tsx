@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { repository } from '@/lib/data/repository';
 import { RoomChannel } from '@/lib/realtime/room-channel';
+import { getDisplayQuestion } from '@/lib/game/pin';
 import { calculatePoints, gradeAnswer, rankPlayers } from '@/lib/game/scoring';
 import { getAvatarById } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
@@ -78,11 +79,14 @@ function PlayRoomContent() {
 
   const timerPace: TimerPaceMode =
     (session?.settings?.timerPace as TimerPaceMode | undefined) ?? 'standard';
+  const randomizeAnswers = Boolean(session?.settings?.randomizeAnswers);
 
   const currentQuestion = useMemo(() => {
     if (!game || !session) return null;
-    return game.questions[session.current_question_index] ?? null;
-  }, [game, session]);
+    const raw = game.questions[session.current_question_index] ?? null;
+    if (!raw) return null;
+    return getDisplayQuestion(raw, session.id, randomizeAnswers);
+  }, [game, randomizeAnswers, session]);
 
   const effectiveTimeLimit = useMemo(() => {
     if (!currentQuestion) return null;
@@ -574,6 +578,7 @@ function PlayRoomContent() {
               <AnswerTiles
                 question={currentQuestion}
                 interactive={true}
+                puzzleSeed={randomizeAnswers ? `${session.id}:${currentQuestion.id}` : currentQuestion.id}
                 onSubmit={handleSubmitAnswer}
               />
             )}

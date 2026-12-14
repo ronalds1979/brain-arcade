@@ -15,6 +15,7 @@ import {
   Home,
   Play,
   RotateCcw,
+  Shuffle,
   Users,
   Volume2,
   VolumeX,
@@ -24,6 +25,7 @@ import {
 import { repository } from '@/lib/data/repository';
 import { RoomChannel } from '@/lib/realtime/room-channel';
 import { getNextState } from '@/lib/game/state-machine';
+import { getDisplayQuestion } from '@/lib/game/pin';
 import { buildAnswerDistribution, calculatePoints, gradeAnswer } from '@/lib/game/scoring';
 import { getAvatarById, getRandomAvatar } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
@@ -78,11 +80,14 @@ export default function HostRoomPage() {
 
   const timerPace: TimerPaceMode =
     (session?.settings?.timerPace as TimerPaceMode | undefined) ?? 'standard';
+  const randomizeAnswers = Boolean(session?.settings?.randomizeAnswers);
 
   const currentQuestion = useMemo(() => {
     if (!game || !session) return null;
-    return game.questions[session.current_question_index] ?? null;
-  }, [game, session]);
+    const raw = game.questions[session.current_question_index] ?? null;
+    if (!raw) return null;
+    return getDisplayQuestion(raw, session.id, randomizeAnswers);
+  }, [game, randomizeAnswers, session]);
 
   const effectiveTimeLimit = useMemo(() => {
     if (!currentQuestion) return null;
@@ -259,6 +264,19 @@ export default function HostRoomPage() {
     triggerHaptic('tap', prefs.hapticsEnabled);
     const updated = await repository.updateSessionState(session.id, {
       settings: { ...session.settings, timerPace: nextPace },
+    });
+    setSession(updated);
+    await channelRef.current?.emit({
+      type: 'state_changed',
+      session: updated,
+    });
+  };
+
+  const handleRandomizeToggle = async () => {
+    if (!session) return;
+    triggerHaptic('tap', prefs.hapticsEnabled);
+    const updated = await repository.updateSessionState(session.id, {
+      settings: { ...session.settings, randomizeAnswers: !randomizeAnswers },
     });
     setSession(updated);
     await channelRef.current?.emit({
@@ -680,6 +698,33 @@ export default function HostRoomPage() {
                   ))}
                 </div>
               </div>
+
+              {/* Randomize Answer Choices Toggle */}
+              <div className="rounded-2xl border border-white/10 bg-[#090b14]/80 p-4 text-left flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
+                    <Shuffle className="h-3.5 w-3.5 shrink-0" />
+                    <span>{dict.host.randomizeTitle}</span>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1 leading-snug">
+                    {dict.host.randomizeSubtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={randomizeAnswers}
+                  aria-label={dict.host.randomizeTitle}
+                  onClick={handleRandomizeToggle}
+                  className={`relative inline-flex h-12 w-16 shrink-0 items-center rounded-full border p-1 transition ${
+                    randomizeAnswers
+                      ? 'border-cyan-300 bg-cyan-500 justify-end'
+                      : 'border-white/20 bg-white/10 justify-start'
+                  }`}
+                >
+                  <span className="h-9 w-9 rounded-full bg-white shadow" />
+                </button>
+              </div>
             </div>
 
             {/* Right: Player Roster & Start */}
@@ -808,6 +853,12 @@ export default function HostRoomPage() {
                     {dict.a11y.untimedBadge}
                   </span>
                 )}
+                {randomizeAnswers && currentQuestion.type === 'quiz' && (
+                  <span className="inline-flex items-center gap-1 rounded-xl border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 text-xs font-bold text-violet-200">
+                    <Shuffle className="h-3.5 w-3.5" />
+                    {dict.host.randomizeOnBadge}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-4">
@@ -855,7 +906,11 @@ export default function HostRoomPage() {
               )}
             </div>
 
-            <AnswerTiles question={currentQuestion} interactive={false} />
+            <AnswerTiles
+              question={currentQuestion}
+              interactive={false}
+              puzzleSeed={randomizeAnswers ? `${session.id}:${currentQuestion.id}` : currentQuestion.id}
+            />
           </div>
         )}
 

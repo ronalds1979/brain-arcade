@@ -154,6 +154,8 @@ export const ptBR: TranslationDictionary = {
     questionCopySuffix: '(Cópia)',
     selectPrompt: 'Selecione ou adicione uma pergunta para editar.',
     defaultQuestionPrompt: 'Pergunta {index}',
+    randomizeAnswersLabel: 'Embaralhar Opções',
+    randomizeAnswersHint: 'Randomiza a ordem das respostas a cada nova partida',
   },
   questionTypes: {
     quiz: 'Quiz Clássico',
@@ -263,6 +265,9 @@ export const ptBR: TranslationDictionary = {
     showLeaderboard: 'Mostrar Placar',
     nextQuestion: 'Próxima Pergunta',
     hostAgain: 'Jogar Novamente',
+    randomizeTitle: 'Embaralhar Opções de Resposta',
+    randomizeSubtitle: 'Sorteia uma nova ordem das respostas a cada partida jogada.',
+    randomizeOnBadge: 'Opções Embaralhadas',
   },
   play: {
     connecting: 'Conectando à Sala Arcade...',

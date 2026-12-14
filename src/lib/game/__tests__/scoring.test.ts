@@ -6,6 +6,7 @@ import {
   rankPlayers,
 } from '../scoring';
 import { getNextState } from '../state-machine';
+import { getDisplayQuestion } from '../pin';
 import type { Player, PlayerAnswer, Question } from '@/types/game';
 
 const baseQuestion = (overrides: Partial<Question>): Question => ({
@@ -227,5 +228,59 @@ describe('buildAnswerDistribution & rankPlayers', () => {
       ['FirstByCorrect', 1],
       ['SecondByCorrect', 2],
     ]);
+  });
+});
+
+describe('getDisplayQuestion (answer choice randomization)', () => {
+  const fourOptionQuiz = baseQuestion({
+    options: [
+      { id: 'a', label: 'Alpha', colorIndex: 0 },
+      { id: 'b', label: 'Beta', colorIndex: 1 },
+      { id: 'c', label: 'Gamma', colorIndex: 2 },
+      { id: 'd', label: 'Delta', colorIndex: 3 },
+    ],
+    correct_answer: { optionId: 'a' },
+  });
+
+  it('keeps original order when randomizeAnswers is false or question is not quiz', () => {
+    const unchanged = getDisplayQuestion(fourOptionQuiz, 'sess-123', false);
+    expect(unchanged.options.map((o) => o.id)).toEqual(['a', 'b', 'c', 'd']);
+
+    const tf = baseQuestion({
+      type: 'true_false',
+      options: [
+        { id: 'true', label: 'True', colorIndex: 1 },
+        { id: 'false', label: 'False', colorIndex: 0 },
+      ],
+      correct_answer: { optionId: 'true' },
+    });
+    expect(getDisplayQuestion(tf, 'sess-123', true).options.map((o) => o.id)).toEqual([
+      'true',
+      'false',
+    ]);
+  });
+
+  it('produces deterministic per-session ordering, varies across sessions, and preserves grading', () => {
+    const firstCall = getDisplayQuestion(fourOptionQuiz, 'session-alpha', true);
+    const secondCall = getDisplayQuestion(fourOptionQuiz, 'session-alpha', true);
+
+    // Identical across Host and Player for the same session
+    expect(firstCall.options).toEqual(secondCall.options);
+    // Re-indexes slot colorIndex to 0..3 so tile A/B/C/D colors stay consistent
+    expect(firstCall.options.map((o) => o.colorIndex)).toEqual([0, 1, 2, 3]);
+    // Same set of option IDs, original question not mutated
+    expect([...firstCall.options.map((o) => o.id)].sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(fourOptionQuiz.options.map((o) => o.id)).toEqual(['a', 'b', 'c', 'd']);
+    // Grading by optionId remains 100% accurate
+    expect(gradeAnswer(firstCall, { optionId: 'a' })).toBe(true);
+    expect(gradeAnswer(firstCall, { optionId: 'b' })).toBe(false);
+
+    // Different sessions produce multiple distinct permutations
+    const uniqueOrders = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      const shuffled = getDisplayQuestion(fourOptionQuiz, `session-${i}`, true);
+      uniqueOrders.add(shuffled.options.map((o) => o.id).join(','));
+    }
+    expect(uniqueOrders.size).toBeGreaterThan(2);
   });
 });

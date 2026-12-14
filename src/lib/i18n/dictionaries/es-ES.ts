@@ -154,6 +154,8 @@ export const esES: TranslationDictionary = {
     questionCopySuffix: '(Copia)',
     selectPrompt: 'Selecciona o añade una pregunta para editar.',
     defaultQuestionPrompt: 'Pregunta {index}',
+    randomizeAnswersLabel: 'Mezclar Opciones',
+    randomizeAnswersHint: 'Aleatoriza el orden de las respuestas en cada partida',
   },
   questionTypes: {
     quiz: 'Quiz Clásico',
@@ -263,6 +265,9 @@ export const esES: TranslationDictionary = {
     showLeaderboard: 'Ver Clasificación',
     nextQuestion: 'Siguiente Pregunta',
     hostAgain: 'Organizar de Nuevo',
+    randomizeTitle: 'Aleatorizar Opciones de Respuesta',
+    randomizeSubtitle: 'Mezcla el orden de las respuestas en una nueva secuencia cada vez que jugáis.',
+    randomizeOnBadge: 'Opciones Mezcladas',
   },
   play: {
     connecting: 'Conectando a la Sala Arcade...',
