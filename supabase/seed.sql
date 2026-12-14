@@ -1,0 +1,19 @@
+-- BrainArcade Optional Seed Helper
+-- Note: Games belong to a creator (auth.users.id).
+-- Once you sign up in BrainArcade, the Dashboard also provides 1-click starter templates
+-- ("Cosmic Arcade Trivia", "World History Timeline", "Code & Logic Sprint") that populate
+-- your account automatically without needing manual SQL edits.
+--
+-- If you want to insert a public sample game manually via SQL, replace <YOUR_AUTH_USER_UUID>
+-- below with your user UUID from Authentication -> Users:
+--
+-- insert into public.games (id, creator_id, title, description, category, cover_color, is_public)
+-- values (
+--   '11111111-1111-4111-8111-111111111111',
+--   '<YOUR_AUTH_USER_UUID>',
+--   'Cosmic Arcade Trivia',
+--   'Fast-paced space, physics, and sci-fi trivia across all 4 BrainArcade modes.',
+--   'Science',
+--   '#7c3aed',
+--   true
+-- );

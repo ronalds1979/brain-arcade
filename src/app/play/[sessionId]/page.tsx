@@ -1,0 +1,556 @@
+'use client';
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import {
+  Ban,
+  CheckCircle2,
+  Clock,
+  Flame,
+  Gamepad2,
+  XCircle,
+  Zap,
+} from 'lucide-react';
+import { repository } from '@/lib/data/repository';
+import { RoomChannel } from '@/lib/realtime/room-channel';
+import { calculatePoints, gradeAnswer, rankPlayers } from '@/lib/game/scoring';
+import { getAvatarById } from '@/lib/game/avatars';
+import { soundFx } from '@/lib/audio/sound-fx';
+import { AnswerTiles } from '@/components/live/AnswerTiles';
+import { LeaderboardView } from '@/components/live/LeaderboardView';
+import { PodiumView } from '@/components/live/PodiumView';
+import type {
+  AnswerPayload,
+  GameSession,
+  GameWithQuestions,
+  Player,
+  PlayerAnswer,
+} from '@/types/game';
+
+function PlayRoomContent() {
+  const params = useParams<{ sessionId: string }>();
+  const searchParams = useSearchParams();
+  const sessionId = params.sessionId;
+
+  const [session, setSession] = useState<GameSession | null>(null);
+  const [game, setGame] = useState<GameWithQuestions | null>(null);
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [playerId, setPlayerId] = useState<string>(
+    searchParams.get('playerId') ?? ''
+  );
+  const [submittedPayload, setSubmittedPayload] = useState<AnswerPayload | null>(
+    null
+  );
+  const [myAnswer, setMyAnswer] = useState<PlayerAnswer | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const channelRef = useRef<RoomChannel | null>(null);
+  const playedResultSoundRef = useRef<string>('');
+
+  // Recover playerId from sessionStorage if refreshed without query param
+  useEffect(() => {
+    if (!playerId && typeof window !== 'undefined') {
+      const raw = window.sessionStorage.getItem(`brain-arcade-player-${sessionId}`);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as Player;
+          setPlayerId(parsed.id);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }, [playerId, sessionId]);
+
+  const currentQuestion = useMemo(() => {
+    if (!game || !session) return null;
+    return game.questions[session.current_question_index] ?? null;
+  }, [game, session]);
+
+  const me = useMemo(
+    () => players.find((p) => p.id === playerId) ?? null,
+    [playerId, players]
+  );
+
+  const myRank = useMemo(() => {
+    const ranked = rankPlayers(players);
+    return ranked.find((p) => p.id === playerId)?.rank ?? null;
+  }, [playerId, players]);
+
+  const syncState = useCallback(async () => {
+    try {
+      const [sess, pList] = await Promise.all([
+        repository.getSessionById(sessionId),
+        repository.listPlayers(sessionId),
+      ]);
+      if (sess) setSession(sess);
+      setPlayers(pList);
+
+      if (sess && game && playerId) {
+        const q = game.questions[sess.current_question_index];
+        if (q) {
+          const qAnswers = await repository.listAnswersForQuestion(sessionId, q.id);
+          const mine = qAnswers.find((a) => a.player_id === playerId) ?? null;
+          setMyAnswer(mine);
+          if (mine) {
+            setSubmittedPayload(mine.answer_payload);
+          }
+        }
+      }
+    } catch {
+      // Ignore transient poll errors
+    }
+  }, [game, playerId, sessionId]);
+
+  // Initial load
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const sess = await repository.getSessionById(sessionId);
+        if (!active) return;
+        if (!sess) {
+          setError('Game room not found.');
+          setLoading(false);
+          return;
+        }
+        setSession(sess);
+
+        const [loadedGame, pList] = await Promise.all([
+          repository.getGameWithQuestions(sess.game_id),
+          repository.listPlayers(sessionId),
+        ]);
+        if (!active) return;
+        setGame(loadedGame);
+        setPlayers(pList);
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to connect.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  // Reset per-question state on new question
+  useEffect(() => {
+    if (!session || !currentQuestion) return;
+    if (session.status === 'QUESTION_INTRO') {
+      setSubmittedPayload(null);
+      setMyAnswer(null);
+    }
+  }, [currentQuestion, session?.current_question_index, session?.status]);
+
+  // Play personal feedback sound when QUESTION_RESULT opens
+  useEffect(() => {
+    if (!session || session.status !== 'QUESTION_RESULT' || !currentQuestion) return;
+    const key = `${session.id}-${currentQuestion.id}`;
+    if (playedResultSoundRef.current === key) return;
+    playedResultSoundRef.current = key;
+
+    if (myAnswer?.is_correct) {
+      soundFx.playCorrect();
+    } else {
+      soundFx.playWrong();
+    }
+  }, [currentQuestion, myAnswer?.is_correct, session]);
+
+  // Subscribe to RoomChannel + lightweight safety sync poll
+  useEffect(() => {
+    if (!sessionId) return;
+    const channel = new RoomChannel(sessionId, (event) => {
+      if (event.type === 'state_changed') {
+        setSession(event.session);
+        if (
+          event.session.status === 'QUESTION_RESULT' ||
+          event.session.status === 'LEADERBOARD' ||
+          event.session.status === 'PODIUM'
+        ) {
+          syncState();
+        }
+      } else if (event.type === 'player_kicked' && event.playerId === playerId) {
+        setPlayers((prev) =>
+          prev.map((p) =>
+            p.id === event.playerId ? { ...p, is_kicked: true } : p
+          )
+        );
+      } else if (event.type === 'sync_refresh') {
+        syncState();
+      }
+    });
+    channel.subscribe();
+    channelRef.current = channel;
+
+    const poll = setInterval(syncState, 2500);
+
+    return () => {
+      clearInterval(poll);
+      channel.unsubscribe();
+      channelRef.current = null;
+    };
+  }, [playerId, sessionId, syncState]);
+
+  // Active question local countdown bar
+  useEffect(() => {
+    if (!session || session.status !== 'ACTIVE_QUESTION' || !currentQuestion) return;
+    const totalSec = currentQuestion.time_limit;
+    const startedMs = session.question_started_at
+      ? new Date(session.question_started_at).getTime()
+      : Date.now();
+
+    const tick = () => {
+      const elapsedSec = (Date.now() - startedMs) / 1000;
+      setSecondsLeft(Math.max(0, totalSec - elapsedSec));
+    };
+    tick();
+    const interval = setInterval(tick, 200);
+    return () => clearInterval(interval);
+  }, [currentQuestion, session, session?.question_started_at, session?.status]);
+
+  const handleSubmitAnswer = async (payload: AnswerPayload) => {
+    if (!session || !currentQuestion || !me || myAnswer || submittedPayload) {
+      return;
+    }
+
+    setSubmittedPayload(payload);
+    soundFx.playSubmit();
+
+    const startedMs = session.question_started_at
+      ? new Date(session.question_started_at).getTime()
+      : Date.now();
+    const responseTimeMs = Math.max(
+      0,
+      Math.min(currentQuestion.time_limit * 1000, Date.now() - startedMs)
+    );
+    const isCorrect = gradeAnswer(currentQuestion, payload);
+    const pts = calculatePoints({
+      isCorrect,
+      responseTimeMs,
+      timeLimitSec: currentQuestion.time_limit,
+      pointsMultiplier: currentQuestion.points_multiplier,
+      currentStreak: me.streak,
+    });
+
+    try {
+      const saved = await repository.submitAnswer({
+        sessionId: session.id,
+        playerId: me.id,
+        questionId: currentQuestion.id,
+        answerPayload: payload,
+        isCorrect,
+        responseTimeMs,
+        pointsAwarded: pts.pointsAwarded,
+        newStreak: pts.newStreak,
+      });
+      setMyAnswer(saved);
+      await channelRef.current?.emit({
+        type: 'answer_submitted',
+        answer: saved,
+      });
+      await syncState();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit answer');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate-300">
+        Connecting to Arcade Room...
+      </div>
+    );
+  }
+
+  if (error || !session || !game) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-rose-300 text-lg">{error || 'Session not found.'}</p>
+        <Link
+          href="/join"
+          className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-slate-950"
+        >
+          Join Another Room
+        </Link>
+      </div>
+    );
+  }
+
+  if (me?.is_kicked) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-300">
+          <Ban className="h-8 w-8" />
+        </div>
+        <h1 className="font-display text-2xl font-bold text-white">
+          Removed from Room
+        </h1>
+        <p className="text-sm text-slate-400 max-w-sm">
+          The host removed your nickname from this lobby. You can rejoin with a clean nickname.
+        </p>
+        <Link
+          href="/join"
+          className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-slate-950"
+        >
+          Return to Join Page
+        </Link>
+      </div>
+    );
+  }
+
+  const avatar = getAvatarById(me?.avatar ?? 'cyber-fox');
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {/* Player HUD Header */}
+      <header className="border-b border-white/10 bg-[#090b14]/90 backdrop-blur px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${avatar.gradient} text-lg`}
+            >
+              {avatar.emoji}
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-sm text-white truncate">
+                {me?.nickname ?? 'Player'}
+              </p>
+              <p className="text-[11px] font-mono text-slate-400">
+                PIN {session.pin}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {me && me.streak >= 2 && (
+              <span className="inline-flex items-center gap-1 rounded-xl bg-orange-500/20 border border-orange-400/30 px-2.5 py-1 text-xs font-bold text-orange-300">
+                <Flame className="h-3.5 w-3.5 fill-orange-400" />
+                {me.streak}
+              </span>
+            )}
+            <span className="rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3 py-1.5 font-mono text-sm font-extrabold text-cyan-300">
+              {(me?.score ?? 0).toLocaleString()} pts
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 flex flex-col justify-center">
+        {/* 1. LOBBY */}
+        {session.status === 'LOBBY' && (
+          <div className="rounded-3xl border border-white/10 bg-[#121629]/95 p-8 text-center space-y-5 shadow-2xl">
+            <div
+              className={`mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br ${avatar.gradient} text-5xl shadow-xl`}
+            >
+              {avatar.emoji}
+            </div>
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-bold text-emerald-300 mb-2">
+                You&apos;re in!
+              </span>
+              <h1 className="font-display text-3xl font-extrabold text-white">
+                {me?.nickname ?? 'Ready to Play'}
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                See your name on the host screen? Hang tight until the host starts{' '}
+                <strong className="text-white">{game.title}</strong>!
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* 2. QUESTION INTRO */}
+        {session.status === 'QUESTION_INTRO' && currentQuestion && (
+          <div className="rounded-3xl border border-violet-400/30 bg-[#121629]/95 p-10 text-center space-y-4 shadow-2xl">
+            <p className="font-mono text-sm font-bold text-cyan-300">
+              Question {session.current_question_index + 1} of {game.questions.length}
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
+              Eyes Ready!
+            </h1>
+            {currentQuestion.points_multiplier === 2 && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950">
+                <Zap className="h-4 w-4 fill-slate-950" />
+                DOUBLE POINTS ROUND
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* 3. ACTIVE QUESTION */}
+        {session.status === 'ACTIVE_QUESTION' && currentQuestion && (
+          <div className="space-y-5">
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-slate-300">
+                  Q{session.current_question_index + 1} / {game.questions.length}
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono text-cyan-300">
+                  <Clock className="h-3.5 w-3.5" />
+                  {Math.ceil(secondsLeft)}s
+                </span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full rounded-full transition-all duration-200 ${
+                    secondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-violet-500 to-cyan-400'
+                  }`}
+                  style={{
+                    width: `${Math.max(
+                      0,
+                      Math.min(100, (secondsLeft / currentQuestion.time_limit) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Question Prompt shown directly on player device */}
+            <div className="rounded-2xl border border-white/10 bg-[#121629]/95 p-5 text-center space-y-3">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-snug">
+                {currentQuestion.prompt}
+              </h2>
+              {currentQuestion.media_url && (
+                <img
+                  src={currentQuestion.media_url}
+                  alt="Question visual"
+                  className="mx-auto max-h-44 rounded-xl object-contain"
+                />
+              )}
+            </div>
+
+            {submittedPayload ? (
+              <div className="rounded-3xl border border-cyan-400/30 bg-cyan-500/10 p-8 text-center space-y-2">
+                <p className="font-display text-2xl font-bold text-white">
+                  Answer Locked In!
+                </p>
+                <p className="text-sm text-cyan-200">
+                  Waiting for the timer or remaining players...
+                </p>
+              </div>
+            ) : (
+              <AnswerTiles
+                question={currentQuestion}
+                interactive={true}
+                onSubmit={handleSubmitAnswer}
+              />
+            )}
+          </div>
+        )}
+
+        {/* 4. QUESTION RESULT */}
+        {session.status === 'QUESTION_RESULT' && currentQuestion && (
+          <div className="space-y-5">
+            <div
+              className={`rounded-3xl border p-7 text-center space-y-3 shadow-2xl ${
+                myAnswer?.is_correct
+                  ? 'border-emerald-400/50 bg-emerald-500/15'
+                  : 'border-rose-400/40 bg-rose-500/15'
+              }`}
+            >
+              {myAnswer?.is_correct ? (
+                <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-400" />
+              ) : (
+                <XCircle className="mx-auto h-14 w-14 text-rose-400" />
+              )}
+
+              <h1 className="font-display text-3xl font-extrabold text-white">
+                {myAnswer
+                  ? myAnswer.is_correct
+                    ? 'Correct!'
+                    : 'Not Quite!'
+                  : "Time's Up!"}
+              </h1>
+
+              {myAnswer?.is_correct && (
+                <p className="font-mono text-2xl font-extrabold text-emerald-300">
+                  +{myAnswer.points_awarded.toLocaleString()} pts
+                </p>
+              )}
+
+              {myRank && (
+                <p className="text-sm text-slate-300">
+                  Current Place: <strong className="text-white">#{myRank}</strong> · Total{' '}
+                  <strong className="text-cyan-300">
+                    {(me?.score ?? 0).toLocaleString()}
+                  </strong>
+                </p>
+              )}
+            </div>
+
+            <AnswerTiles
+              question={currentQuestion}
+              interactive={false}
+              submittedPayload={submittedPayload}
+              revealCorrect={true}
+            />
+          </div>
+        )}
+
+        {/* 5. LEADERBOARD */}
+        {session.status === 'LEADERBOARD' && (
+          <div className="space-y-4">
+            {myRank && (
+              <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/10 px-5 py-3.5 text-center text-sm font-semibold text-cyan-100">
+                You&apos;re in <strong className="text-white">#{myRank}</strong> place with{' '}
+                <strong className="font-mono text-cyan-300">
+                  {(me?.score ?? 0).toLocaleString()} pts
+                </strong>
+              </div>
+            )}
+            <LeaderboardView players={players} highlightPlayerId={playerId} limit={5} />
+          </div>
+        )}
+
+        {/* 6. PODIUM / ENDED */}
+        {(session.status === 'PODIUM' || session.status === 'ENDED') && (
+          <div className="space-y-6">
+            {myRank && (
+              <div className="rounded-2xl border border-amber-400/40 bg-amber-500/15 px-5 py-4 text-center">
+                <p className="font-display text-xl font-bold text-white">
+                  You finished #{myRank}!
+                </p>
+                <p className="text-sm text-amber-200 mt-0.5">
+                  Final Score: {(me?.score ?? 0).toLocaleString()} pts · Best Streak:{' '}
+                  {me?.best_streak ?? 0}
+                </p>
+              </div>
+            )}
+            <PodiumView players={players} highlightPlayerId={playerId} />
+            <div className="flex justify-center">
+              <Link
+                href="/join"
+                className="arcade-tile inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-violet-600 px-6 py-3.5 text-sm font-bold text-white"
+              >
+                <Gamepad2 className="h-4 w-4" />
+                Join Another Game
+              </Link>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default function PlayRoomPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-slate-300">
+          Joining Arena...
+        </div>
+      }
+    >
+      <PlayRoomContent />
+    </Suspense>
+  );
+}
