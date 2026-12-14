@@ -7,6 +7,9 @@
 }
 
 :root {
+  --font-space: 'Space Grotesk';
+  --font-jakarta: 'Plus Jakarta Sans';
+  --font-jetbrains: 'JetBrains Mono';
   --bg-obsidian: #090b14;
   --bg-surface: #121629;
   --bg-elevated: #1a2038;
