@@ -138,7 +138,7 @@ export default function DashboardPage() {
       <Navbar />
       <ModeBanner />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 space-y-8">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 space-y-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

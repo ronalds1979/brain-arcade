@@ -158,21 +158,38 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         />
       </div>
 
-      {/* Optional Media URL */}
-      <div>
-        <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-          <ImageIcon className="h-3.5 w-3.5" />
-          <span>{dict.questionEditor.mediaUrlLabel}</span>
-        </label>
-        <input
-          type="url"
-          value={question.media_url ?? ''}
-          onChange={(e) =>
-            onChange({ ...question, media_url: e.target.value || null })
-          }
-          placeholder={dict.questionEditor.mediaUrlPlaceholder}
-          className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-violet-400 focus:outline-none"
-        />
+      {/* Optional Media URL & Accessible Alt-Text */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <ImageIcon className="h-3.5 w-3.5" />
+            <span>{dict.questionEditor.mediaUrlLabel}</span>
+          </label>
+          <input
+            type="url"
+            value={question.media_url ?? ''}
+            onChange={(e) =>
+              onChange({ ...question, media_url: e.target.value || null })
+            }
+            placeholder={dict.questionEditor.mediaUrlPlaceholder}
+            className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-violet-400 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            {dict.a11y.mediaAltLabel}
+          </label>
+          <input
+            type="text"
+            value={question.media_alt ?? ''}
+            onChange={(e) =>
+              onChange({ ...question, media_alt: e.target.value || null })
+            }
+            placeholder={dict.a11y.mediaAltPlaceholder}
+            className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none"
+          />
+        </div>
       </div>
 
       {/* Mode-specific Answer Editor */}

@@ -4,22 +4,33 @@ import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  CheckCircle2,
   Copy,
+  Eye,
   Play,
   Plus,
   Save,
+  ShieldCheck,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { QuestionEditor } from '@/components/studio/QuestionEditor';
 import { AiGeneratorModal } from '@/components/studio/AiGeneratorModal';
+import { AnswerTiles } from '@/components/live/AnswerTiles';
+import { VisionSimulationWrapper } from '@/components/accessibility/VisionSimulationWrapper';
 import { repository } from '@/lib/data/repository';
 import { createId } from '@/lib/game/pin';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { describeColorName } from '@/lib/accessibility/color-contrast';
+import {
+  evaluateGameInclusivity,
+  type ScorecardCheckId,
+} from '@/lib/accessibility/scorecard';
 import type { CreatorUser, Game, Question, QuestionType } from '@/types/game';
 
 const ACCENT_COLORS = ['#7c3aed', '#06b6d4', '#ff3b5c', '#f5a600', '#00c864'];
@@ -28,7 +39,7 @@ function StudioContent() {
   const params = useParams<{ gameId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { dict, t } = useI18n();
+  const { locale, dict, t } = useI18n();
 
   const [user, setUser] = useState<CreatorUser | null>(null);
   const [game, setGame] = useState<Game | null>(null);
@@ -39,6 +50,22 @@ function StudioContent() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(searchParams.get('ai') === '1');
+  const [visionOpen, setVisionOpen] = useState(false);
+
+  const scorecard = evaluateGameInclusivity(questions);
+
+  const checkLabel = (id: ScorecardCheckId) => {
+    switch (id) {
+      case 'alt_text':
+        return dict.a11y.checkAltText;
+      case 'clear_prompts':
+        return dict.a11y.checkClearPrompts;
+      case 'timers':
+        return dict.a11y.checkTimers;
+      case 'color_independent':
+        return dict.a11y.checkColorIndependent;
+    }
+  };
 
   const shortTypeLabel = (type: QuestionType) => {
     switch (type) {
@@ -219,13 +246,13 @@ function StudioContent() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-6 space-y-6">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-4 py-6 space-y-6">
         {/* Top Action Bar */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-[#121629]/90 p-4 sm:p-5">
           <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
             <Link
               href="/dashboard"
-              className="mt-1 sm:mt-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              className="mt-1 sm:mt-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -237,28 +264,37 @@ function StudioContent() {
                 placeholder={dict.studio.gameTitlePlaceholder}
                 className="w-full bg-transparent font-display text-xl sm:text-2xl font-bold text-white focus:outline-none border-b border-transparent focus:border-violet-400 pb-0.5"
               />
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <input
                   type="text"
                   value={game.category}
                   onChange={(e) => setGame({ ...game, category: e.target.value })}
                   placeholder={dict.studio.categoryPlaceholder}
-                  className="w-32 rounded-lg border border-white/10 bg-[#090b14] px-2.5 py-1 text-xs font-semibold text-slate-200 focus:border-violet-400 focus:outline-none"
+                  className="w-32 rounded-lg border border-white/10 bg-[#090b14] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-violet-400 focus:outline-none"
                 />
                 <div className="flex items-center gap-1.5">
-                  {ACCENT_COLORS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setGame({ ...game, cover_color: c })}
-                      aria-label={t(dict.studio.colorAria, { color: c })}
-                      className={`h-5 w-5 rounded-full transition ${
-                        game.cover_color === c ? 'ring-2 ring-white scale-110' : 'opacity-65'
-                      }`}
-                      style={{ backgroundColor: c }}
-                    />
-                  ))}
+                  {ACCENT_COLORS.map((c) => {
+                    const colorName = describeColorName(c, locale);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setGame({ ...game, cover_color: c })}
+                        aria-label={t(dict.studio.colorAria, { color: colorName })}
+                        title={colorName}
+                        className={`h-8 w-8 rounded-full transition ${
+                          game.cover_color === c ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'
+                        }`}
+                        style={{ backgroundColor: c }}
+                      />
+                    );
+                  })}
                 </div>
+                <span className="text-xs text-slate-400">
+                  {t(dict.a11y.selectedColorLabel, {
+                    name: describeColorName(game.cover_color || '#7c3aed', locale),
+                  })}
+                </span>
                 {statusMsg && (
                   <span className="text-xs font-bold text-emerald-300">{statusMsg}</span>
                 )}
@@ -269,8 +305,22 @@ function StudioContent() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
+              onClick={() => setVisionOpen((v) => !v)}
+              aria-expanded={visionOpen}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-bold transition ${
+                visionOpen
+                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:bg-white/10'
+              }`}
+            >
+              <Eye className="h-4 w-4" />
+              {dict.a11y.visionPreviewToggle}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setAiOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-cyan-200 hover:bg-cyan-500/25"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2 text-xs sm:text-sm font-bold text-cyan-200 hover:bg-cyan-500/25"
             >
               <Sparkles className="h-4 w-4" />
               {dict.studio.aiAssistBtn}
@@ -280,7 +330,7 @@ function StudioContent() {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/15 disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-white/15 disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               {saving ? dict.studio.savingBtn : dict.studio.saveBtn}
@@ -290,13 +340,77 @@ function StudioContent() {
               type="button"
               disabled={saving}
               onClick={handleHostLive}
-              className="arcade-tile inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 disabled:opacity-50"
+              className="arcade-tile inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2 text-xs sm:text-sm font-bold text-slate-950 disabled:opacity-50"
             >
               <Play className="h-4 w-4 fill-slate-950" />
               {dict.studio.hostLiveBtn}
             </button>
           </div>
         </div>
+
+        {/* Inclusivity Readiness Scorecard */}
+        <section className="rounded-2xl border border-white/10 bg-[#121629]/80 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck
+                className={`h-5 w-5 ${
+                  scorecard.score === scorecard.maxScore
+                    ? 'text-emerald-400'
+                    : 'text-cyan-300'
+                }`}
+              />
+              <h2 className="font-display text-sm sm:text-base font-bold text-white">
+                {t(dict.a11y.scorecardTitle, {
+                  score: scorecard.score,
+                  max: scorecard.maxScore,
+                })}
+              </h2>
+            </div>
+            {scorecard.score === scorecard.maxScore && (
+              <span className="text-xs font-semibold text-emerald-300">
+                {dict.a11y.scorecardAllGood}
+              </span>
+            )}
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {scorecard.checks.map((chk) => (
+              <div
+                key={chk.id}
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                  chk.passed
+                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200'
+                    : 'border-amber-400/35 bg-amber-500/10 text-amber-200'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  {chk.passed ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                  )}
+                  <span className="truncate">{checkLabel(chk.id)}</span>
+                </span>
+                {!chk.passed && (
+                  <span className="shrink-0 font-mono font-bold">
+                    {t(dict.a11y.issuesCount, { count: chk.issueCount })}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Expandable Vision Preview Simulator */}
+        {visionOpen && activeQuestion && (
+          <VisionSimulationWrapper>
+            <div className="rounded-2xl border border-white/10 bg-[#121629] p-5 space-y-4">
+              <p className="font-display text-lg sm:text-xl font-bold text-white text-center">
+                {activeQuestion.prompt}
+              </p>
+              <AnswerTiles question={activeQuestion} interactive={false} />
+            </div>
+          </VisionSimulationWrapper>
+        )}
 
         {error && (
           <div className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
@@ -348,32 +462,32 @@ function StudioContent() {
                           type="button"
                           onClick={() => moveQuestion(idx, -1)}
                           disabled={idx === 0}
-                          className="rounded p-1 text-slate-400 hover:bg-white/10 disabled:opacity-30"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30"
                         >
-                          <ArrowUp className="h-3.5 w-3.5" />
+                          <ArrowUp className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveQuestion(idx, 1)}
                           disabled={idx === questions.length - 1}
-                          className="rounded p-1 text-slate-400 hover:bg-white/10 disabled:opacity-30"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30"
                         >
-                          <ArrowDown className="h-3.5 w-3.5" />
+                          <ArrowDown className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => duplicateQuestion(idx)}
-                          className="rounded p-1 text-slate-400 hover:bg-white/10"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10"
                         >
-                          <Copy className="h-3.5 w-3.5" />
+                          <Copy className="h-4 w-4" />
                         </button>
                         {questions.length > 1 && (
                           <button
                             type="button"
                             onClick={() => deleteQuestion(idx)}
-                            className="rounded p-1 text-slate-400 hover:text-rose-300"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-300"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>

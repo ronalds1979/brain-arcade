@@ -40,6 +40,13 @@ export type AnswerPayload =
       text: string;
     };
 
+export type TimerPaceMode = 'standard' | 'extended' | 'relaxed' | 'untimed';
+
+export interface SessionSettings {
+  timerPace?: TimerPaceMode;
+  [key: string]: unknown;
+}
+
 export interface Question {
   id: string;
   game_id: string;
@@ -47,6 +54,7 @@ export interface Question {
   type: QuestionType;
   prompt: string;
   media_url?: string | null;
+  media_alt?: string | null;
   time_limit: number;
   points_multiplier: 1 | 2;
   options: QuestionOption[];
@@ -79,7 +87,7 @@ export interface GameSession {
   status: SessionStatus;
   current_question_index: number;
   question_started_at: string | null;
-  settings: Record<string, unknown>;
+  settings: SessionSettings;
   created_at: string;
   ended_at: string | null;
 }

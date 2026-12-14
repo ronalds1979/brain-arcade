@@ -1,32 +1,37 @@
 'use client';
 
+import { useAccessibility } from '@/lib/accessibility/AccessibilityProvider';
+
 interface CountdownRingProps {
   secondsLeft: number;
   totalSeconds: number;
   size?: number;
+  untimed?: boolean;
 }
 
 export function CountdownRing({
   secondsLeft,
   totalSeconds,
   size = 96,
+  untimed = false,
 }: CountdownRingProps) {
+  const { prefs } = useAccessibility();
   const strokeWidth = 8;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clampedTotal = Math.max(1, totalSeconds);
-  const ratio = Math.max(0, Math.min(1, secondsLeft / clampedTotal));
+  const ratio = untimed ? 1 : Math.max(0, Math.min(1, secondsLeft / clampedTotal));
   const strokeDashoffset = circumference * (1 - ratio);
-  const isUrgent = secondsLeft <= 5 && secondsLeft > 0;
+  const isUrgent = !untimed && secondsLeft <= 5 && secondsLeft > 0;
 
   return (
     <div
       className={`relative inline-flex items-center justify-center ${
-        isUrgent ? 'animate-pulse' : ''
+        isUrgent && !prefs.reducedMotion ? 'animate-pulse' : ''
       }`}
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -53,7 +58,7 @@ export function CountdownRing({
           isUrgent ? 'text-rose-400' : 'text-white'
         }`}
       >
-        {Math.ceil(secondsLeft)}
+        {untimed ? '∞' : Math.ceil(secondsLeft)}
       </span>
     </div>
   );

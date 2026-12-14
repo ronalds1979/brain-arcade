@@ -5,9 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import QRCode from 'qrcode';
 import {
+  Accessibility,
   ArrowRight,
   Bot,
   Check,
+  Clock,
   Copy,
   ExternalLink,
   Home,
@@ -31,19 +33,25 @@ import { ResultChart } from '@/components/live/ResultChart';
 import { LeaderboardView } from '@/components/live/LeaderboardView';
 import { PodiumView } from '@/components/live/PodiumView';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { ReadAloudText } from '@/components/accessibility/ReadAloudText';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { useAccessibility } from '@/lib/accessibility/AccessibilityProvider';
+import { getEffectiveTimeLimit } from '@/lib/accessibility/types';
+import { triggerHaptic } from '@/lib/accessibility/haptics';
 import type {
   AnswerPayload,
   GameSession,
   GameWithQuestions,
   Player,
   PlayerAnswer,
+  TimerPaceMode,
 } from '@/types/game';
 
 export default function HostRoomPage() {
   const params = useParams<{ sessionId: string }>();
   const router = useRouter();
   const { dict, t } = useI18n();
+  const { prefs, setDrawerOpen } = useAccessibility();
   const sessionId = params.sessionId;
 
   const [session, setSession] = useState<GameSession | null>(null);
@@ -55,6 +63,7 @@ export default function HostRoomPage() {
   const [muted, setMuted] = useState(false);
   const [introCount, setIntroCount] = useState(3);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [demoBotIds, setDemoBotIds] = useState<string[]>([]);
@@ -67,10 +76,18 @@ export default function HostRoomPage() {
     [players]
   );
 
+  const timerPace: TimerPaceMode =
+    (session?.settings?.timerPace as TimerPaceMode | undefined) ?? 'standard';
+
   const currentQuestion = useMemo(() => {
     if (!game || !session) return null;
     return game.questions[session.current_question_index] ?? null;
   }, [game, session]);
+
+  const effectiveTimeLimit = useMemo(() => {
+    if (!currentQuestion) return null;
+    return getEffectiveTimeLimit(currentQuestion.time_limit, timerPace);
+  }, [currentQuestion, timerPace]);
 
   const joinUrl = useMemo(() => {
     if (typeof window === 'undefined' || !session) return '';
@@ -237,6 +254,19 @@ export default function HostRoomPage() {
     [game, session]
   );
 
+  const handlePaceChange = async (nextPace: TimerPaceMode) => {
+    if (!session) return;
+    triggerHaptic('tap', prefs.hapticsEnabled);
+    const updated = await repository.updateSessionState(session.id, {
+      settings: { ...session.settings, timerPace: nextPace },
+    });
+    setSession(updated);
+    await channelRef.current?.emit({
+      type: 'state_changed',
+      session: updated,
+    });
+  };
+
   const handleAdvance = useCallback(() => {
     if (!session || !game) return;
     const next = getNextState(
@@ -252,6 +282,14 @@ export default function HostRoomPage() {
     if (!session || session.status !== 'QUESTION_INTRO') return;
     setIntroCount(3);
     soundFx.playCountdownTick();
+    if (game) {
+      setLiveAnnouncement(
+        t(dict.host.questionCounter, {
+          current: session.current_question_index + 1,
+          total: game.questions.length,
+        })
+      );
+    }
 
     const t1 = setTimeout(() => {
       setIntroCount(2);
@@ -271,17 +309,32 @@ export default function HostRoomPage() {
       clearTimeout(t2);
       clearTimeout(t3);
     };
-  }, [session?.current_question_index, session?.status, transitionTo]);
+  }, [
+    dict.host.questionCounter,
+    game,
+    session?.current_question_index,
+    session?.status,
+    t,
+    transitionTo,
+  ]);
 
-  // ACTIVE_QUESTION countdown timer
+  // ACTIVE_QUESTION countdown timer (skipped if untimed)
   useEffect(() => {
     if (!session || session.status !== 'ACTIVE_QUESTION' || !currentQuestion) return;
 
-    const totalSec = currentQuestion.time_limit;
+    setLiveAnnouncement(currentQuestion.prompt);
+
+    if (effectiveTimeLimit === null) {
+      setSecondsLeft(0);
+      return;
+    }
+
+    const totalSec = effectiveTimeLimit;
     const startedMs = session.question_started_at
       ? new Date(session.question_started_at).getTime()
       : Date.now();
     let lastUrgentTick = -1;
+    let announced10 = false;
 
     const tick = () => {
       const elapsedSec = (Date.now() - startedMs) / 1000;
@@ -289,9 +342,17 @@ export default function HostRoomPage() {
       setSecondsLeft(remaining);
 
       const ceilSec = Math.ceil(remaining);
+      if (ceilSec === 10 && !announced10) {
+        announced10 = true;
+        setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 10 }));
+      }
       if (ceilSec <= 5 && ceilSec >= 1 && ceilSec !== lastUrgentTick) {
         lastUrgentTick = ceilSec;
         soundFx.playTimerUrgent();
+        if (ceilSec === 5) {
+          triggerHaptic('urgent', prefs.hapticsEnabled);
+          setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 5 }));
+        }
       }
 
       if (remaining <= 0) {
@@ -304,10 +365,14 @@ export default function HostRoomPage() {
     return () => clearInterval(interval);
   }, [
     currentQuestion,
+    dict.a11y.secondsRemainingAnnounce,
+    effectiveTimeLimit,
+    prefs.hapticsEnabled,
     session,
     session?.current_question_index,
     session?.question_started_at,
     session?.status,
+    t,
     transitionTo,
   ]);
 
@@ -371,7 +436,7 @@ export default function HostRoomPage() {
         const pts = calculatePoints({
           isCorrect,
           responseTimeMs: delayMs,
-          timeLimitSec: currentQuestion.time_limit,
+          timeLimitSec: effectiveTimeLimit ?? currentQuestion.time_limit,
           pointsMultiplier: currentQuestion.points_multiplier,
           currentStreak: bot.streak,
         });
@@ -401,7 +466,7 @@ export default function HostRoomPage() {
     return () => {
       timers.forEach(clearTimeout);
     };
-  }, [activePlayers, currentQuestion, demoBotIds, session]);
+  }, [activePlayers, currentQuestion, demoBotIds, effectiveTimeLimit, session]);
 
   const handleCopyJoinLink = async () => {
     if (!joinUrl) return;
@@ -474,15 +539,27 @@ export default function HostRoomPage() {
         )
       : [];
 
+  const PACE_OPTIONS: Array<{ id: TimerPaceMode; label: string }> = [
+    { id: 'standard', label: dict.a11y.paceStandard },
+    { id: 'extended', label: dict.a11y.paceExtended },
+    { id: 'relaxed', label: dict.a11y.paceRelaxed },
+    { id: 'untimed', label: dict.a11y.paceUntimed },
+  ];
+
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Screen-reader live region */}
+      <div aria-live="polite" className="sr-only">
+        {liveAnnouncement}
+      </div>
+
       {/* Compact Host Header */}
       <header className="border-b border-white/10 bg-[#090b14]/90 backdrop-blur px-4 py-3">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/dashboard"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
               title={dict.host.backToStudioTitle}
             >
               <Home className="h-4 w-4" />
@@ -501,8 +578,17 @@ export default function HostRoomPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={dict.a11y.openSettingsAria}
+              title={dict.a11y.openSettingsBtn}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-cyan-200 hover:border-cyan-400/50 hover:bg-white/10"
+            >
+              <Accessibility className="h-4 w-4 text-cyan-300" />
+            </button>
             <LanguageSwitcher compact />
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200">
+            <span className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-slate-200">
               <Users className="h-3.5 w-3.5 text-cyan-300" />
               {activePlayers.length}
             </span>
@@ -510,7 +596,7 @@ export default function HostRoomPage() {
               type="button"
               onClick={handleToggleMute}
               aria-label={muted ? dict.host.unmuteAria : dict.host.muteAria}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
@@ -518,7 +604,7 @@ export default function HostRoomPage() {
         </div>
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-4 py-6 sm:py-8">
         {/* 1. LOBBY */}
         {session.status === 'LOBBY' && (
           <div className="grid gap-6 lg:grid-cols-12 items-start">
@@ -549,7 +635,7 @@ export default function HostRoomPage() {
                 <button
                   type="button"
                   onClick={handleCopyJoinLink}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/10"
                 >
                   {copied ? (
                     <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -563,11 +649,36 @@ export default function HostRoomPage() {
                   href={`/join?pin=${session.pin}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
                   {dict.host.openPlayerTab}
                 </a>
+              </div>
+
+              {/* Inclusive Pacing Selector */}
+              <div className="rounded-2xl border border-white/10 bg-[#090b14]/80 p-4 text-left space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300">
+                  <Clock className="h-4 w-4" />
+                  <span>{dict.a11y.paceTitle}</span>
+                </div>
+                <p className="text-xs text-slate-400">{dict.a11y.paceSubtitle}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {PACE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handlePaceChange(opt.id)}
+                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                        timerPace === opt.id
+                          ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                          : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -589,7 +700,7 @@ export default function HostRoomPage() {
                   <button
                     type="button"
                     onClick={handleAddDemoBot}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
+                    className="inline-flex min-h-[48px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
                   >
                     <Bot className="h-4 w-4 text-violet-300" />
                     {dict.host.addDemoBot}
@@ -599,7 +710,7 @@ export default function HostRoomPage() {
                     type="button"
                     disabled={activePlayers.length === 0}
                     onClick={handleAdvance}
-                    className="arcade-tile inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-3 text-sm sm:text-base font-extrabold text-slate-950 disabled:opacity-40"
+                    className="arcade-tile inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-3 text-sm sm:text-base font-extrabold text-slate-950 disabled:opacity-40"
                   >
                     <Play className="h-4 w-4 fill-slate-950" />
                     {dict.host.startGame}
@@ -625,10 +736,10 @@ export default function HostRoomPage() {
                     return (
                       <div
                         key={p.id}
-                        className="animate-pop-in flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#1a2038] pl-2.5 pr-2 py-2 shadow"
+                        className="animate-pop-in flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#1a2038] pl-2.5 pr-1.5 py-1.5 shadow"
                       >
                         <span
-                          className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br ${av.gradient} text-lg`}
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${av.gradient} text-lg`}
                         >
                           {av.emoji}
                         </span>
@@ -638,10 +749,11 @@ export default function HostRoomPage() {
                         <button
                           type="button"
                           onClick={() => handleKickPlayer(p.id)}
+                          aria-label={t(dict.host.kickTitle, { nickname: p.nickname })}
                           title={t(dict.host.kickTitle, { nickname: p.nickname })}
-                          className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-4 w-4" />
                         </button>
                       </div>
                     );
@@ -691,6 +803,11 @@ export default function HostRoomPage() {
                     {dict.host.twoXPoints}
                   </span>
                 )}
+                {effectiveTimeLimit === null && (
+                  <span className="rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3 py-1.5 text-xs font-bold text-cyan-200">
+                    {dict.a11y.untimedBadge}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-center gap-4">
@@ -706,7 +823,8 @@ export default function HostRoomPage() {
 
                 <CountdownRing
                   secondsLeft={secondsLeft}
-                  totalSeconds={currentQuestion.time_limit}
+                  totalSeconds={effectiveTimeLimit ?? currentQuestion.time_limit}
+                  untimed={effectiveTimeLimit === null}
                 />
 
                 <button
@@ -714,7 +832,7 @@ export default function HostRoomPage() {
                   onClick={() =>
                     transitionTo('QUESTION_RESULT', session.current_question_index)
                   }
-                  className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/15"
+                  className="min-h-[48px] rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/15"
                 >
                   {dict.host.endQuestionBtn}
                 </button>
@@ -723,12 +841,15 @@ export default function HostRoomPage() {
 
             <div className="rounded-3xl border border-white/10 bg-[#121629]/95 p-6 sm:p-8 text-center space-y-5 shadow-2xl">
               <h1 className="font-display text-2xl sm:text-4xl font-bold text-white leading-snug">
-                {currentQuestion.prompt}
+                <ReadAloudText
+                  text={currentQuestion.prompt}
+                  autoPlay={prefs.autoReadAloud}
+                />
               </h1>
               {currentQuestion.media_url && (
                 <img
                   src={currentQuestion.media_url}
-                  alt={dict.host.questionVisualAlt}
+                  alt={currentQuestion.media_alt || dict.host.questionVisualAlt}
                   className="mx-auto max-h-60 rounded-2xl border border-white/10 object-contain"
                 />
               )}
@@ -756,7 +877,7 @@ export default function HostRoomPage() {
               <button
                 type="button"
                 onClick={handleAdvance}
-                className="arcade-tile inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3 text-sm sm:text-base font-bold text-white"
+                className="arcade-tile inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3 text-sm sm:text-base font-bold text-white"
               >
                 <span>
                   {session.current_question_index >= game.questions.length - 1
@@ -785,7 +906,7 @@ export default function HostRoomPage() {
               <button
                 type="button"
                 onClick={handleAdvance}
-                className="arcade-tile inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-8 py-4 text-base font-extrabold text-slate-950"
+                className="arcade-tile inline-flex min-h-[52px] items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-8 py-4 text-base font-extrabold text-slate-950"
               >
                 <span>{dict.host.nextQuestion}</span>
                 <ArrowRight className="h-5 w-5" />
@@ -802,14 +923,14 @@ export default function HostRoomPage() {
               <button
                 type="button"
                 onClick={handleHostAgain}
-                className="arcade-tile inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3.5 text-sm font-bold text-white"
+                className="arcade-tile inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3.5 text-sm font-bold text-white"
               >
                 <RotateCcw className="h-4 w-4" />
                 {dict.host.hostAgain}
               </button>
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-6 py-3.5 text-sm font-bold text-white hover:bg-white/15"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-6 py-3.5 text-sm font-bold text-white hover:bg-white/15"
               >
                 <Home className="h-4 w-4" />
                 {dict.common.backToDashboard}

@@ -155,7 +155,7 @@ export default function JoinPage() {
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <ModeBanner />
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-10">
         <Suspense
           fallback={
             <div className="text-slate-400">...</div>

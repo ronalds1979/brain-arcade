@@ -414,6 +414,7 @@ export const repository = {
         type: q.type,
         prompt: q.prompt,
         media_url: q.media_url ?? null,
+        media_alt: q.media_alt ?? null,
         time_limit: q.time_limit,
         points_multiplier: q.points_multiplier,
         options: q.options,
@@ -480,6 +481,7 @@ export const repository = {
           type: q.type,
           prompt: q.prompt,
           media_url: q.media_url || null,
+          media_alt: q.media_alt || null,
           time_limit: q.time_limit,
           points_multiplier: q.points_multiplier,
           options: q.options,
@@ -543,6 +545,7 @@ export const repository = {
         type: q.type,
         prompt: q.prompt,
         media_url: q.media_url ?? null,
+        media_alt: q.media_alt ?? null,
         time_limit: q.time_limit,
         points_multiplier: q.points_multiplier,
         options: q.options,
@@ -687,6 +690,7 @@ export const repository = {
       current_question_index?: number;
       question_started_at?: string | null;
       ended_at?: string | null;
+      settings?: Record<string, unknown>;
     }
   ): Promise<GameSession> {
     if (isSupabaseConfigured()) {

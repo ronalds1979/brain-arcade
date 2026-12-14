@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { PwaRegister } from '@/components/PwaRegister';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
+import { AccessibilityProvider } from '@/lib/accessibility/AccessibilityProvider';
+import { SkipLink } from '@/components/accessibility/SkipLink';
+import { AccessibilityDrawer } from '@/components/accessibility/AccessibilityDrawer';
+import { AccessibilityStatementModal } from '@/components/accessibility/AccessibilityStatementModal';
 
 export const metadata: Metadata = {
   title: {
@@ -30,8 +34,6 @@ export const viewport: Viewport = {
   themeColor: '#7c3aed',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
 };
 
 export default function RootLayout({
@@ -45,14 +47,19 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
       <body className="min-h-screen arcade-grid-bg text-slate-100 antialiased selection:bg-violet-500/40 selection:text-white">
         <I18nProvider>
-          <PwaRegister />
-          {children}
+          <AccessibilityProvider>
+            <SkipLink />
+            <PwaRegister />
+            {children}
+            <AccessibilityDrawer />
+            <AccessibilityStatementModal />
+          </AccessibilityProvider>
         </I18nProvider>
       </body>
     </html>

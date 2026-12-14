@@ -8,7 +8,7 @@ export default function OfflinePage() {
   const { dict } = useI18n();
 
   return (
-    <main className="min-h-[80vh] flex items-center justify-center px-4 py-12">
+    <main id="main-content" className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#121629]/90 p-8 text-center shadow-2xl">
         <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-600/20 border border-violet-500/40 text-violet-300">
           <WifiOff className="h-8 w-8" />

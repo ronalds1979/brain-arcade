@@ -13,46 +13,28 @@ import {
 } from 'lucide-react';
 import { getShuffledPuzzleOptions } from '@/lib/game/pin';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { useAccessibility } from '@/lib/accessibility/AccessibilityProvider';
+import {
+  CVD_SAFE_TILE_PALETTE,
+  STANDARD_TILE_PALETTE,
+} from '@/lib/accessibility/color-contrast';
+import { triggerHaptic } from '@/lib/accessibility/haptics';
 import type { AnswerPayload, Question } from '@/types/game';
 
-export const ARCADE_COLORS = [
-  {
-    bg: 'bg-[#ff3b5c] hover:bg-[#ff516e]',
-    border: 'border-rose-300/30',
-    ring: 'ring-rose-400',
-    badge: 'bg-rose-950/50',
-  },
-  {
-    bg: 'bg-[#2979ff] hover:bg-[#448aff]',
-    border: 'border-blue-300/30',
-    ring: 'ring-blue-300',
-    badge: 'bg-blue-950/50',
-  },
-  {
-    bg: 'bg-[#f5a600] hover:bg-[#ffb71c]',
-    border: 'border-amber-200/40',
-    ring: 'ring-amber-200',
-    badge: 'bg-amber-950/40',
-  },
-  {
-    bg: 'bg-[#00c864] hover:bg-[#05db70]',
-    border: 'border-emerald-200/30',
-    ring: 'ring-emerald-200',
-    badge: 'bg-emerald-950/40',
-  },
-];
+const LETTERS = ['A', 'B', 'C', 'D'];
 
-function ShapeGlyph({ index }: { index: number }) {
-  const cls = 'h-6 w-6 shrink-0 text-white fill-white/90';
+function ShapeGlyph({ index, textHex }: { index: number; textHex: string }) {
+  const cls = 'h-5 w-5 shrink-0';
+  const style = { color: textHex, fill: textHex };
   switch (index % 4) {
     case 0:
-      return <Triangle className={cls} />;
+      return <Triangle className={cls} style={style} />;
     case 1:
-      return <Diamond className={cls} />;
+      return <Diamond className={cls} style={style} />;
     case 2:
-      return <Circle className={cls} />;
+      return <Circle className={cls} style={style} />;
     default:
-      return <Square className={cls} />;
+      return <Square className={cls} style={style} />;
   }
 }
 
@@ -74,6 +56,12 @@ export function AnswerTiles({
   onSubmit,
 }: AnswerTilesProps) {
   const { dict, t } = useI18n();
+  const { prefs } = useAccessibility();
+
+  const palette = prefs.cvdSafePalette
+    ? CVD_SAFE_TILE_PALETTE
+    : STANDARD_TILE_PALETTE;
+
   const initialPuzzleOrder = useMemo(
     () =>
       question.type === 'puzzle'
@@ -90,20 +78,58 @@ export function AnswerTiles({
     setTypedText('');
   }, [initialPuzzleOrder, question.id]);
 
+  // 1-4 & T/F keyboard shortcuts for live play (ignoring when typing in inputs)
+  useEffect(() => {
+    if (!interactive || disabled || !onSubmit) return;
+    if (question.type !== 'quiz' && question.type !== 'true_false') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      let pickIndex = -1;
+      if (['1', '2', '3', '4'].includes(key)) {
+        pickIndex = Number(key) - 1;
+      } else if (question.type === 'true_false') {
+        if (key === 't' || key === 'v') pickIndex = 0;
+        if (key === 'f') pickIndex = 1;
+      }
+
+      if (pickIndex >= 0 && pickIndex < question.options.length) {
+        e.preventDefault();
+        triggerHaptic('tap', prefs.hapticsEnabled);
+        onSubmit({ optionId: question.options[pickIndex].id });
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    disabled,
+    interactive,
+    onSubmit,
+    prefs.hapticsEnabled,
+    question.options,
+    question.type,
+  ]);
+
   if (question.type === 'quiz' || question.type === 'true_false') {
     const selectedId = (submittedPayload as { optionId?: string } | null)?.optionId;
     const correctId = (question.correct_answer as { optionId?: string }).optionId;
 
     return (
-      <div
-        className={`grid gap-3 sm:gap-4 ${
-          question.type === 'true_false'
-            ? 'grid-cols-1 sm:grid-cols-2'
-            : 'grid-cols-1 sm:grid-cols-2'
-        }`}
-      >
+      <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2">
         {question.options.map((opt, idx) => {
-          const color = ARCADE_COLORS[opt.colorIndex ?? idx % 4];
+          const color = palette[(opt.colorIndex ?? idx) % palette.length];
           const isSelected = selectedId === opt.id;
           const isCorrect = correctId === opt.id;
           const dimmed =
@@ -115,28 +141,49 @@ export function AnswerTiles({
               key={opt.id}
               type="button"
               disabled={!interactive || disabled}
-              onClick={() => onSubmit?.({ optionId: opt.id })}
-              className={`arcade-tile relative flex min-h-[76px] sm:min-h-[96px] items-center justify-between gap-3 rounded-2xl border px-5 py-4 text-left text-white font-bold transition ${
-                color.bg
-              } ${color.border} ${
-                isSelected ? 'ring-4 ring-white scale-[1.01]' : ''
-              } ${dimmed ? 'opacity-45' : 'opacity-100'} ${
-                !interactive ? 'cursor-default' : 'cursor-pointer'
-              }`}
+              aria-pressed={isSelected}
+              onClick={() => {
+                triggerHaptic('tap', prefs.hapticsEnabled);
+                onSubmit?.({ optionId: opt.id });
+              }}
+              style={{
+                backgroundColor: color.bgHex,
+                color: color.textHex,
+              }}
+              className={`arcade-tile relative flex min-h-[76px] sm:min-h-[96px] items-center justify-between gap-3 rounded-2xl border px-5 py-4 text-left font-bold transition ${
+                color.borderClass
+              } ${isSelected ? 'ring-4 ring-white scale-[1.01]' : ''} ${
+                dimmed ? 'opacity-45' : 'opacity-100'
+              } ${!interactive ? 'cursor-default' : 'cursor-pointer hover:brightness-110'}`}
             >
               <div className="flex items-center gap-3.5 min-w-0">
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color.badge}`}>
-                  <ShapeGlyph index={opt.colorIndex ?? idx} />
+                <div
+                  className={`flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 ${color.badgeClass}`}
+                >
+                  <ShapeGlyph index={opt.colorIndex ?? idx} textHex={color.textHex} />
+                  <span className="font-mono text-xs font-extrabold">
+                    {LETTERS[idx % 4]}
+                  </span>
                 </div>
-                <span className="text-base sm:text-xl leading-snug break-words drop-shadow-sm">
+                <span className="text-base sm:text-xl leading-snug break-words">
                   {opt.label}
                 </span>
               </div>
-              {revealCorrect && isCorrect && (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow">
-                  <Check className="h-5 w-5 stroke-[3]" />
-                </span>
-              )}
+
+              <div className="flex items-center gap-2 shrink-0">
+                {interactive && !disabled && prefs.keyboardHints && (
+                  <kbd
+                    className={`hidden sm:inline-flex h-7 min-w-[28px] items-center justify-center rounded-lg border border-current/25 px-1.5 font-mono text-xs font-bold ${color.badgeClass}`}
+                  >
+                    {idx + 1}
+                  </kbd>
+                )}
+                {revealCorrect && isCorrect && (
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-emerald-700 shadow">
+                    <Check className="h-5 w-5 stroke-[3]" />
+                  </span>
+                )}
+              </div>
             </button>
           );
         })}
@@ -148,6 +195,7 @@ export function AnswerTiles({
     const moveItem = (index: number, delta: -1 | 1) => {
       const target = index + delta;
       if (target < 0 || target >= puzzleItems.length) return;
+      triggerHaptic('tap', prefs.hapticsEnabled);
       const next = [...puzzleItems];
       [next[index], next[target]] = [next[target], next[index]];
       setPuzzleItems(next);
@@ -165,14 +213,20 @@ export function AnswerTiles({
       <div className="space-y-3">
         <div className="space-y-2.5">
           {displayItems.map((item, idx) => {
-            const color = ARCADE_COLORS[item.colorIndex ?? idx % 4];
+            const color = palette[(item.colorIndex ?? idx) % palette.length];
             return (
               <div
                 key={item.id}
-                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-white shadow-lg ${color.bg} ${color.border}`}
+                style={{
+                  backgroundColor: color.bgHex,
+                  color: color.textHex,
+                }}
+                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 shadow-lg ${color.borderClass}`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-black/30 font-mono text-sm font-bold">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold ${color.badgeClass}`}
+                  >
                     {idx + 1}
                   </span>
                   <span className="font-semibold text-base sm:text-lg break-words">
@@ -180,13 +234,13 @@ export function AnswerTiles({
                   </span>
                 </div>
                 {interactive && !disabled && !revealCorrect && (
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => moveItem(idx, -1)}
                       disabled={idx === 0}
                       aria-label={t(dict.live.moveUpAria, { label: item.label })}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/30 text-white transition hover:bg-black/45 disabled:opacity-30"
+                      className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl transition disabled:opacity-30 ${color.badgeClass}`}
                     >
                       <ArrowUp className="h-5 w-5" />
                     </button>
@@ -195,7 +249,7 @@ export function AnswerTiles({
                       onClick={() => moveItem(idx, 1)}
                       disabled={idx === displayItems.length - 1}
                       aria-label={t(dict.live.moveDownAria, { label: item.label })}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/30 text-white transition hover:bg-black/45 disabled:opacity-30"
+                      className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl transition disabled:opacity-30 ${color.badgeClass}`}
                     >
                       <ArrowDown className="h-5 w-5" />
                     </button>
@@ -209,10 +263,11 @@ export function AnswerTiles({
         {interactive && !disabled && !revealCorrect && (
           <button
             type="button"
-            onClick={() =>
-              onSubmit?.({ orderedIds: puzzleItems.map((item) => item.id) })
-            }
-            className="arcade-tile mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white"
+            onClick={() => {
+              triggerHaptic('tap', prefs.hapticsEnabled);
+              onSubmit?.({ orderedIds: puzzleItems.map((item) => item.id) });
+            }}
+            className="arcade-tile mt-2 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white"
           >
             <Send className="h-5 w-5" />
             {dict.live.lockInSequence}
@@ -257,6 +312,7 @@ export function AnswerTiles({
       onSubmit={(e) => {
         e.preventDefault();
         if (!typedText.trim() || disabled) return;
+        triggerHaptic('tap', prefs.hapticsEnabled);
         onSubmit?.({ text: typedText });
       }}
       className="space-y-3"
@@ -273,7 +329,7 @@ export function AnswerTiles({
       <button
         type="submit"
         disabled={disabled || !typedText.trim()}
-        className="arcade-tile flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white disabled:opacity-40"
+        className="arcade-tile flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white disabled:opacity-40"
       >
         <Send className="h-5 w-5" />
         {dict.live.submitAnswer}

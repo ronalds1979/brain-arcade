@@ -88,7 +88,7 @@ function AuthContent() {
       <Navbar />
       <ModeBanner />
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
+      <main id="main-content" className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#121629]/95 p-6 sm:p-8 shadow-2xl">
           <div className="text-center mb-6">
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 shadow-lg shadow-violet-600/30">

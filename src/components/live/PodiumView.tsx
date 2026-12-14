@@ -7,6 +7,8 @@ import { getAvatarById } from '@/lib/game/avatars';
 import { rankPlayers } from '@/lib/game/scoring';
 import { soundFx } from '@/lib/audio/sound-fx';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { useAccessibility } from '@/lib/accessibility/AccessibilityProvider';
+import { triggerHaptic } from '@/lib/accessibility/haptics';
 import type { Player } from '@/types/game';
 
 interface PodiumViewProps {
@@ -16,6 +18,7 @@ interface PodiumViewProps {
 
 export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
   const { dict, formatNumber } = useI18n();
+  const { prefs } = useAccessibility();
   const ranked = rankPlayers(players);
   const first = ranked[0];
   const second = ranked[1];
@@ -24,6 +27,10 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
 
   useEffect(() => {
     soundFx.playPodiumFanfare();
+    triggerHaptic('podium', prefs.hapticsEnabled);
+
+    if (prefs.reducedMotion) return;
+
     confetti({
       particleCount: 90,
       spread: 75,
@@ -45,7 +52,7 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
     }, 350);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [prefs.hapticsEnabled, prefs.reducedMotion]);
 
   const renderStep = (
     player: (Player & { rank: number }) | undefined,

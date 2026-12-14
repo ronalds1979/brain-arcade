@@ -65,7 +65,7 @@ export default function HomePage() {
       <Navbar />
       <ModeBanner />
 
-      <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-10 sm:py-16 space-y-16">
+      <main id="main-content" className="flex-1 mx-auto w-full max-w-6xl px-4 py-10 sm:py-16 space-y-16">
         {/* Hero */}
         <section className="grid gap-10 lg:grid-cols-12 items-center">
           <div className="lg:col-span-7 space-y-6">

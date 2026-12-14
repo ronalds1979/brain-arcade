@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Download, Gamepad2, LayoutDashboard, LogIn, LogOut, Zap } from 'lucide-react';
+import { Accessibility, Download, Gamepad2, LayoutDashboard, LogIn, LogOut, Zap } from 'lucide-react';
 import { repository } from '@/lib/data/repository';
 import { useInstallPrompt } from '@/components/PwaRegister';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { useAccessibility } from '@/lib/accessibility/AccessibilityProvider';
 import type { CreatorUser } from '@/types/game';
 
 export function Navbar() {
@@ -15,6 +16,7 @@ export function Navbar() {
   const router = useRouter();
   const { canInstall, promptInstall } = useInstallPrompt();
   const { dict } = useI18n();
+  const { setDrawerOpen } = useAccessibility();
   const [user, setUser] = useState<CreatorUser | null>(null);
 
   useEffect(() => {
@@ -40,6 +42,17 @@ export function Navbar() {
         </Link>
 
         <nav className="flex items-center gap-1.5 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label={dict.a11y.openSettingsAria}
+            title={dict.a11y.openSettingsBtn}
+            className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs font-semibold text-cyan-200 transition hover:border-cyan-400/50 hover:bg-white/10"
+          >
+            <Accessibility className="h-4 w-4 text-cyan-300" />
+            <span className="hidden lg:inline">{dict.a11y.openSettingsBtn}</span>
+          </button>
+
           <LanguageSwitcher compact />
 
           {canInstall && (

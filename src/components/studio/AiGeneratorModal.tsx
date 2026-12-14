@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, Sparkles, X } from 'lucide-react';
+import { Loader2, Minus, Plus, Sparkles, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { Question, QuestionType } from '@/types/game';
 
@@ -122,19 +122,39 @@ export function AiGeneratorModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 {t(dict.aiModal.questionsCountLabel, { count })}
               </label>
-              <input
-                type="range"
-                min={3}
-                max={10}
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-                className="w-full accent-cyan-400"
-              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={count <= 3}
+                  onClick={() => setCount((c) => Math.max(3, c - 1))}
+                  aria-label={dict.a11y.decreaseQuestionsAria}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#090b14] text-white hover:bg-white/10 disabled:opacity-35"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <input
+                  type="range"
+                  min={3}
+                  max={10}
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                  className="w-full accent-cyan-400"
+                />
+                <button
+                  type="button"
+                  disabled={count >= 10}
+                  onClick={() => setCount((c) => Math.min(10, c + 1))}
+                  aria-label={dict.a11y.increaseQuestionsAria}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#090b14] text-white hover:bg-white/10 disabled:opacity-35"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div>

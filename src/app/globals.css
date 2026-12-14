@@ -82,3 +82,80 @@ body {
   transform: translateY(4px);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.3);
 }
+
+/* Accessibility: Skip Link & High-Visibility Focus Rings */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  border-radius: 12px;
+  background: #22d3ee;
+  color: #090b14;
+  font-weight: 800;
+  padding: 12px 18px;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 14px;
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid #22d3ee;
+  outline-offset: 2px;
+}
+
+/* Dynamic Text Scaling */
+html[data-text-scale="125"] {
+  font-size: 18px;
+}
+
+html[data-text-scale="150"] {
+  font-size: 20px;
+}
+
+/* Dyslexia-Friendly Reading Mode */
+html[data-dyslexia="true"] body,
+html[data-dyslexia="true"] .font-display {
+  font-family: 'Atkinson Hyperlegible', var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+  line-height: 1.65;
+}
+
+/* High-Contrast Mode (AAA) */
+html[data-high-contrast="true"] body,
+html[data-high-contrast="true"] .arcade-grid-bg {
+  background-color: #000000 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+}
+
+html[data-high-contrast="true"] header,
+html[data-high-contrast="true"] article,
+html[data-high-contrast="true"] section,
+html[data-high-contrast="true"] .rounded-3xl,
+html[data-high-contrast="true"] .rounded-2xl {
+  border-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* Reduced Motion (OS or Manual Toggle) */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-podium-rise,
+  .animate-pulse {
+    animation: none !important;
+  }
+}
