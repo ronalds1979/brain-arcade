@@ -14,6 +14,7 @@ export const ptBR: TranslationDictionary = {
   nav: {
     installApp: 'Instalar App',
     joinPin: 'Entrar com PIN',
+    manual: 'Manual',
     studio: 'Estúdio',
     signOut: 'Sair',
     creatorLogin: 'Login de Criador',

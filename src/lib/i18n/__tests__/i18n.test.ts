@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectInitialLocale, dictionaries, interpolate } from '../index';
+import { MANUAL_CONTENT } from '../manualContent';
 
 function flattenKeys(
   obj: Record<string, unknown>,
@@ -70,5 +71,34 @@ describe('i18n dictionaries & helpers', () => {
       'Question 2 of 10'
     );
     expect(interpolate('No params here')).toBe('No params here');
+  });
+
+  it('provides complete localized manual content with matching structure across en-US, es-ES, and pt-BR', () => {
+    const en = MANUAL_CONTENT['en-US'];
+    const es = MANUAL_CONTENT['es-ES'];
+    const pt = MANUAL_CONTENT['pt-BR'];
+
+    for (const [locale, content] of [
+      ['en-US', en],
+      ['es-ES', es],
+      ['pt-BR', pt],
+    ] as const) {
+      expect(content.title.trim().length, `Missing manual title for ${locale}`).toBeGreaterThan(0);
+      expect(
+        content.urls.entries.some((u) => u.displayUrl === 'https://brain-arcade-lake.vercel.app'),
+        `Missing live home URL in ${locale}`
+      ).toBe(true);
+      expect(
+        content.urls.entries.some((u) => u.displayUrl === 'https://brain-arcade-lake.vercel.app/manual'),
+        `Missing live manual URL in ${locale}`
+      ).toBe(true);
+      expect(content.urls.entries).toHaveLength(en.urls.entries.length);
+      expect(content.install.platforms).toHaveLength(en.install.platforms.length);
+      expect(content.play.modes).toHaveLength(en.play.modes.length);
+      expect(content.host.pacingModes).toHaveLength(en.host.pacingModes.length);
+      expect(content.accessibility.items).toHaveLength(en.accessibility.items.length);
+      expect(content.shortcuts.keys).toHaveLength(en.shortcuts.keys.length);
+      expect(content.faq.items).toHaveLength(en.faq.items.length);
+    }
   });
 });

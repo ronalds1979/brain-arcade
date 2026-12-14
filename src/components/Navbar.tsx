@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Accessibility, Download, Gamepad2, LayoutDashboard, LogIn, LogOut, Zap } from 'lucide-react';
+import { Accessibility, BookOpen, Download, Gamepad2, LayoutDashboard, LogIn, LogOut, Zap } from 'lucide-react';
 import { repository } from '@/lib/data/repository';
 import { useInstallPrompt } from '@/components/PwaRegister';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
@@ -65,6 +65,20 @@ export function Navbar() {
               <span className="hidden sm:inline">{dict.nav.installApp}</span>
             </button>
           )}
+
+          <Link
+            href="/manual"
+            aria-label={dict.nav.manual}
+            title={dict.nav.manual}
+            className={`inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold transition ${
+              pathname.startsWith('/manual')
+                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/40'
+                : 'text-slate-300 hover:bg-white/5 hover:text-white'
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            <span className="hidden md:inline">{dict.nav.manual}</span>
+          </Link>
 
           <Link
             href="/join"

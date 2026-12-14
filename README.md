@@ -2,6 +2,8 @@
 
 A free, real-time multiplayer educational gaming platform (Progressive Web App) where creators build interactive quizzes, puzzles, and trivia, and players join live rooms via a 6-digit Game PIN from any phone, tablet, or desktop.
 
+> **User Manual (Web & Mobile):** [English (US)](./docs/USER_MANUAL.md) · [Español (España)](./docs/USER_MANUAL.es-ES.md) · [Português (Brasil)](./docs/USER_MANUAL.pt-BR.md) — covers live URLs, Creator registration, PWA installation, gameplay, hosting, scoring, and accessibility settings.
+
 ## Features
 
 - **4 Free Question Modes**

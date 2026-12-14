@@ -14,6 +14,7 @@ export const esES: TranslationDictionary = {
   nav: {
     installApp: 'Instalar App',
     joinPin: 'Unirse con PIN',
+    manual: 'Manual',
     studio: 'Estudio',
     signOut: 'Cerrar sesión',
     creatorLogin: 'Acceso Creadores',

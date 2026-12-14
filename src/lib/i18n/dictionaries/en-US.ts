@@ -12,6 +12,7 @@ export const enUS = {
   nav: {
     installApp: 'Install App',
     joinPin: 'Join PIN',
+    manual: 'Manual',
     studio: 'Studio',
     signOut: 'Sign Out',
     creatorLogin: 'Creator Login',
