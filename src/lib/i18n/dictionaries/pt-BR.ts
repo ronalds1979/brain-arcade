@@ -84,6 +84,26 @@ export const ptBR: TranslationDictionary = {
     callbackFailedError: 'Link de autenticação expirado ou inválido. Tente entrar novamente.',
     genericAuthError: 'Falha na autenticação. Tente novamente.',
     googleFailedError: 'Falha ao entrar com o Google',
+    alreadyRegisteredError:
+      'Este e-mail já está cadastrado. Entre com sua senha ou use "Esqueceu a senha?" para redefini-la.',
+    forgotPasswordLink: 'Esqueceu a senha?',
+    resetRequestTitle: 'Redefinir Senha',
+    resetRequestSubtitle:
+      'Digite o e-mail da sua conta de criador e enviaremos um link seguro para você escolher uma nova senha.',
+    sendResetLinkBtn: 'Enviar Link',
+    resetEmailSentNotice:
+      'Se existir uma conta com este e-mail, um link de redefinição de senha será enviado. Abra-o neste mesmo navegador.',
+    backToSignIn: 'Voltar para Entrar',
+    resetLinkInvalidError:
+      'Este link de redefinição é inválido ou expirou. Solicite um novo e abra-o no mesmo navegador em que fez a solicitação.',
+    newPasswordTitle: 'Escolha uma Nova Senha',
+    newPasswordSubtitle: 'Digite e confirme a nova senha da sua conta de criador.',
+    newPasswordLabel: 'Nova Senha',
+    confirmPasswordLabel: 'Confirmar Nova Senha',
+    updatePasswordBtn: 'Atualizar Senha',
+    passwordMismatchError: 'As senhas não coincidem.',
+    passwordUpdatedNotice: 'Senha atualizada! Redirecionando para o seu painel...',
+    requestNewLinkBtn: 'Solicitar Novo Link',
   },
   dashboard: {
     headerLabel: 'Estúdio do Criador',

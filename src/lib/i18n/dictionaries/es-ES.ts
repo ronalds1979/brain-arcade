@@ -84,6 +84,26 @@ export const esES: TranslationDictionary = {
     callbackFailedError: 'El enlace de acceso ha caducado o no es válido. Intenta iniciar sesión de nuevo.',
     genericAuthError: 'Error de autenticación. Inténtalo de nuevo.',
     googleFailedError: 'Error al iniciar sesión con Google',
+    alreadyRegisteredError:
+      'Este correo ya está registrado. Inicia sesión con tu contraseña o usa «¿Has olvidado tu contraseña?» para restablecerla.',
+    forgotPasswordLink: '¿Has olvidado tu contraseña?',
+    resetRequestTitle: 'Restablecer Contraseña',
+    resetRequestSubtitle:
+      'Introduce el correo de tu cuenta de creador y te enviaremos un enlace seguro para elegir una nueva contraseña.',
+    sendResetLinkBtn: 'Enviar Enlace',
+    resetEmailSentNotice:
+      'Si existe una cuenta con este correo, recibirás un enlace para restablecer la contraseña. Ábrelo en este mismo navegador.',
+    backToSignIn: 'Volver a Iniciar Sesión',
+    resetLinkInvalidError:
+      'Este enlace de restablecimiento no es válido o ha caducado. Solicita uno nuevo y ábrelo en el mismo navegador desde el que lo pediste.',
+    newPasswordTitle: 'Elige una Nueva Contraseña',
+    newPasswordSubtitle: 'Introduce y confirma la nueva contraseña de tu cuenta de creador.',
+    newPasswordLabel: 'Nueva Contraseña',
+    confirmPasswordLabel: 'Confirmar Nueva Contraseña',
+    updatePasswordBtn: 'Actualizar Contraseña',
+    passwordMismatchError: 'Las contraseñas no coinciden.',
+    passwordUpdatedNotice: '¡Contraseña actualizada! Redirigiendo a tu panel...',
+    requestNewLinkBtn: 'Solicitar un Nuevo Enlace',
   },
   dashboard: {
     headerLabel: 'Estudio de Creadores',

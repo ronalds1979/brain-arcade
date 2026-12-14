@@ -152,7 +152,11 @@ export const repository = {
     email: string,
     password: string,
     displayName: string
-  ): Promise<{ user: CreatorUser | null; needsConfirmation: boolean }> {
+  ): Promise<{
+    user: CreatorUser | null;
+    needsConfirmation: boolean;
+    alreadyRegistered?: boolean;
+  }> {
     if (!isSupabaseConfigured()) {
       const user: CreatorUser = {
         id: `local-${email.toLowerCase().replace(/[^a-z0-9]/g, '') || 'creator'}`,
@@ -177,6 +181,11 @@ export const repository = {
       },
     });
     if (error) throw new Error(error.message);
+    // Supabase hides existing accounts (anti-enumeration): a repeated sign-up for an
+    // already-confirmed email returns a user with no identities and sends no email.
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return { user: null, needsConfirmation: false, alreadyRegistered: true };
+    }
     if (!data.session) {
       return { user: null, needsConfirmation: true };
     }
@@ -188,6 +197,28 @@ export const repository = {
       },
       needsConfirmation: false,
     };
+  },
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      throw new Error('Password reset requires Supabase credentials.');
+    }
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : '';
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origin}/auth/callback?next=/auth/reset`,
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  async updatePassword(newPassword: string): Promise<void> {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      throw new Error('Password update requires Supabase credentials.');
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
   },
 
   async signInWithGoogle(): Promise<void> {

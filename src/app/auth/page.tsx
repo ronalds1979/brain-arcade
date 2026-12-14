@@ -13,7 +13,7 @@ function AuthContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { dict } = useI18n();
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -35,6 +35,8 @@ function AuthContent() {
     error ??
     (queryError === 'oauth_callback_failed'
       ? dict.auth.callbackFailedError
+      : queryError === 'reset_link_invalid'
+      ? dict.auth.resetLinkInvalidError
       : queryError
       ? dict.auth.genericAuthError
       : null);
@@ -48,12 +50,19 @@ function AuthContent() {
     setNotice(null);
     setLoading(true);
     try {
-      if (mode === 'signin') {
+      if (mode === 'reset') {
+        await repository.requestPasswordReset(email);
+        setNotice(dict.auth.resetEmailSentNotice);
+      } else if (mode === 'signin') {
         await repository.signInWithEmail(email, password);
         router.push('/dashboard');
       } else {
         const res = await repository.signUpWithEmail(email, password, displayName);
-        if (res.needsConfirmation) {
+        if (res.alreadyRegistered) {
+          setMode('signin');
+          setPassword('');
+          setError(dict.auth.alreadyRegisteredError);
+        } else if (res.needsConfirmation) {
           setNotice(dict.auth.checkEmailNotice);
         } else {
           router.push('/dashboard');
@@ -120,6 +129,12 @@ function AuthContent() {
             </div>
           )}
 
+          {mode === 'reset' ? (
+            <div className="mb-5">
+              <h2 className="text-lg font-bold text-white">{dict.auth.resetRequestTitle}</h2>
+              <p className="mt-1 text-sm text-slate-400">{dict.auth.resetRequestSubtitle}</p>
+            </div>
+          ) : (
           <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#090b14] p-1 border border-white/10">
             <button
               type="button"
@@ -150,6 +165,7 @@ function AuthContent() {
               {dict.auth.signUpTab}
             </button>
           </div>
+          )}
 
           {activeError && (
             <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
@@ -200,6 +216,7 @@ function AuthContent() {
               </div>
             </div>
 
+            {mode !== 'reset' && (
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 {dict.auth.passwordLabel}
@@ -210,13 +227,30 @@ function AuthContent() {
                   type="password"
                   required
                   minLength={6}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full rounded-xl border border-white/15 bg-[#090b14] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                 />
               </div>
+              {mode === 'signin' && cloudMode && (
+                <div className="mt-2 text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('reset');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className="min-h-[32px] text-xs font-semibold text-cyan-300 underline-offset-2 hover:underline"
+                  >
+                    {dict.auth.forgotPasswordLink}
+                  </button>
+                </div>
+              )}
             </div>
+            )}
 
             <button
               type="submit"
@@ -225,13 +259,29 @@ function AuthContent() {
             >
               {loading
                 ? dict.common.pleaseWait
+                : mode === 'reset'
+                ? dict.auth.sendResetLinkBtn
                 : mode === 'signin'
                 ? dict.auth.signInSubmit
                 : dict.auth.signUpSubmit}
             </button>
+
+            {mode === 'reset' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('signin');
+                  setError(null);
+                  setNotice(null);
+                }}
+                className="w-full min-h-[44px] rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/10"
+              >
+                {dict.auth.backToSignIn}
+              </button>
+            )}
           </form>
 
-          {cloudMode && (
+          {cloudMode && mode !== 'reset' && (
             <>
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />

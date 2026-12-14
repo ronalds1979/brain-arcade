@@ -82,6 +82,26 @@ export const enUS = {
     callbackFailedError: 'Authentication link expired or invalid. Please try signing in again.',
     genericAuthError: 'Authentication failed. Please try again.',
     googleFailedError: 'Google sign-in failed',
+    alreadyRegisteredError:
+      'This email is already registered. Please sign in with your password, or use "Forgot password?" to reset it.',
+    forgotPasswordLink: 'Forgot password?',
+    resetRequestTitle: 'Reset Your Password',
+    resetRequestSubtitle:
+      "Enter your creator account email and we'll send you a secure link to choose a new password.",
+    sendResetLinkBtn: 'Send Reset Link',
+    resetEmailSentNotice:
+      'If an account exists for this email, a password reset link is on its way. Open it in this same browser.',
+    backToSignIn: 'Back to Sign In',
+    resetLinkInvalidError:
+      'This password reset link is invalid or has expired. Request a new one and open it in the same browser you used to request it.',
+    newPasswordTitle: 'Choose a New Password',
+    newPasswordSubtitle: 'Enter and confirm a new password for your creator account.',
+    newPasswordLabel: 'New Password',
+    confirmPasswordLabel: 'Confirm New Password',
+    updatePasswordBtn: 'Update Password',
+    passwordMismatchError: 'The passwords do not match.',
+    passwordUpdatedNotice: 'Password updated! Redirecting to your dashboard...',
+    requestNewLinkBtn: 'Request a New Link',
   },
   dashboard: {
     headerLabel: 'Creator Studio',
