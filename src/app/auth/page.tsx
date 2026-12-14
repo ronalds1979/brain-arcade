@@ -1,21 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Chrome, Lock, Mail, Sparkles, User, Zap } from 'lucide-react';
 import { Navbar } from '@/components/Navbar';
 import { ModeBanner } from '@/components/ModeBanner';
 import { repository } from '@/lib/data/repository';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 
-export default function AuthPage() {
+function AuthContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    const err = searchParams.get('error');
+    if (err === 'oauth_callback_failed') {
+      return 'Authentication link expired or invalid. Please try signing in again.';
+    }
+    return err ? 'Authentication failed. Please try again.' : null;
+  });
+  const [notice, setNotice] = useState<string | null>(() =>
+    searchParams.get('confirmed') === '1'
+      ? 'Email verified! You can sign in with your email and password below.'
+      : null
+  );
   const [loading, setLoading] = useState(false);
 
   const cloudMode = isSupabaseConfigured();
@@ -235,5 +246,19 @@ export default function AuthPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function AuthPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center text-slate-400">
+          Loading...
+        </div>
+      }
+    >
+      <AuthContent />
+    </Suspense>
   );
 }
