@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Loader2, Sparkles, X } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { Question, QuestionType } from '@/types/game';
 
 interface AiGeneratorModalProps {
@@ -11,19 +12,13 @@ interface AiGeneratorModalProps {
   onQuestionsGenerated: (questions: Question[]) => void;
 }
 
-const MODE_OPTIONS: Array<{ type: QuestionType; label: string }> = [
-  { type: 'quiz', label: 'Classic Quiz' },
-  { type: 'true_false', label: 'True / False' },
-  { type: 'puzzle', label: 'Puzzle Order' },
-  { type: 'type_answer', label: 'Type Answer' },
-];
-
 export function AiGeneratorModal({
   open,
   gameId,
   onClose,
   onQuestionsGenerated,
 }: AiGeneratorModalProps) {
+  const { locale, dict, t } = useI18n();
   const [topicOrText, setTopicOrText] = useState('');
   const [count, setCount] = useState(5);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
@@ -36,12 +31,19 @@ export function AiGeneratorModal({
 
   if (!open) return null;
 
-  const toggleType = (t: QuestionType) => {
+  const MODE_OPTIONS: Array<{ type: QuestionType; label: string }> = [
+    { type: 'quiz', label: dict.questionTypes.quiz },
+    { type: 'true_false', label: dict.questionTypes.true_false },
+    { type: 'puzzle', label: dict.questionTypes.puzzle },
+    { type: 'type_answer', label: dict.questionTypes.type_answer },
+  ];
+
+  const toggleType = (type: QuestionType) => {
     setSelectedTypes((prev) => {
-      if (prev.includes(t)) {
-        return prev.length > 1 ? prev.filter((item) => item !== t) : prev;
+      if (prev.includes(type)) {
+        return prev.length > 1 ? prev.filter((item) => item !== type) : prev;
       }
-      return [...prev, t];
+      return [...prev, type];
     });
   };
 
@@ -59,17 +61,18 @@ export function AiGeneratorModal({
           difficulty,
           questionTypes: selectedTypes,
           gameId,
+          locale,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate questions.');
+        throw new Error(data.error || dict.aiModal.failedError);
       }
       onQuestionsGenerated(data.questions as Question[]);
       setTopicOrText('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'AI generation failed.');
+      setError(err instanceof Error ? err.message : dict.aiModal.failedError);
     } finally {
       setLoading(false);
     }
@@ -82,7 +85,7 @@ export function AiGeneratorModal({
           <div className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-cyan-300" />
             <h2 className="font-display text-xl font-bold text-white">
-              AI Question Generator
+              {dict.aiModal.title}
             </h2>
           </div>
           <button
@@ -95,7 +98,7 @@ export function AiGeneratorModal({
         </div>
 
         <p className="text-xs sm:text-sm text-slate-400 mb-4">
-          Enter a topic or paste study notes—Gemini will generate ready-to-play questions and append them to this game.
+          {dict.aiModal.description}
         </p>
 
         {error && (
@@ -107,14 +110,14 @@ export function AiGeneratorModal({
         <form onSubmit={handleGenerate} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Topic or Source Notes
+              {dict.aiModal.topicLabel}
             </label>
             <textarea
               required
               rows={4}
               value={topicOrText}
               onChange={(e) => setTopicOrText(e.target.value)}
-              placeholder="e.g. Photosynthesis and cellular respiration for 9th grade biology, or paste a paragraph..."
+              placeholder={dict.aiModal.topicPlaceholder}
               className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none"
             />
           </div>
@@ -122,7 +125,7 @@ export function AiGeneratorModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Questions ({count})
+                {t(dict.aiModal.questionsCountLabel, { count })}
               </label>
               <input
                 type="range"
@@ -136,7 +139,7 @@ export function AiGeneratorModal({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Difficulty
+                {dict.aiModal.difficultyLabel}
               </label>
               <select
                 value={difficulty}
@@ -145,16 +148,16 @@ export function AiGeneratorModal({
                 }
                 className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none"
               >
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
+                <option value="easy">{dict.difficulty.easy}</option>
+                <option value="medium">{dict.difficulty.medium}</option>
+                <option value="hard">{dict.difficulty.hard}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-              Question Modes
+              {dict.aiModal.modesLabel}
             </label>
             <div className="flex flex-wrap gap-2">
               {MODE_OPTIONS.map((m) => {
@@ -185,12 +188,12 @@ export function AiGeneratorModal({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Generating Questions...
+                {dict.aiModal.generatingBtn}
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" />
-                Generate {count} Questions
+                {t(dict.aiModal.generateBtn, { count })}
               </>
             )}
           </button>

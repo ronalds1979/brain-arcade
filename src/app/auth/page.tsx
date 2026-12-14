@@ -7,35 +7,40 @@ import { Navbar } from '@/components/Navbar';
 import { ModeBanner } from '@/components/ModeBanner';
 import { repository } from '@/lib/data/repository';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 
 function AuthContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { dict } = useI18n();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState<string | null>(() => {
-    const err = searchParams.get('error');
-    if (err === 'oauth_callback_failed') {
-      return 'Authentication link expired or invalid. Please try signing in again.';
-    }
-    return err ? 'Authentication failed. Please try again.' : null;
-  });
-  const [notice, setNotice] = useState<string | null>(() =>
-    searchParams.get('confirmed') === '1'
-      ? 'Email verified! You can sign in with your email and password below.'
-      : null
-  );
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const cloudMode = isSupabaseConfigured();
+  const queryError = searchParams.get('error');
+  const queryConfirmed = searchParams.get('confirmed');
 
   useEffect(() => {
     repository.getCurrentUser().then((user) => {
       if (user) router.replace('/dashboard');
     });
   }, [router]);
+
+  const activeError =
+    error ??
+    (queryError === 'oauth_callback_failed'
+      ? dict.auth.callbackFailedError
+      : queryError
+      ? dict.auth.genericAuthError
+      : null);
+
+  const activeNotice =
+    notice ?? (queryConfirmed === '1' ? dict.auth.emailVerifiedNotice : null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,13 +54,13 @@ function AuthContent() {
       } else {
         const res = await repository.signUpWithEmail(email, password, displayName);
         if (res.needsConfirmation) {
-          setNotice('Check your email to confirm your account, then sign in.');
+          setNotice(dict.auth.checkEmailNotice);
         } else {
           router.push('/dashboard');
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed');
+      setError(err instanceof Error ? err.message : dict.auth.genericAuthError);
     } finally {
       setLoading(false);
     }
@@ -67,7 +72,7 @@ function AuthContent() {
     try {
       await repository.signInWithGoogle();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Google sign-in failed');
+      setError(err instanceof Error ? err.message : dict.auth.googleFailedError);
       setLoading(false);
     }
   };
@@ -90,17 +95,18 @@ function AuthContent() {
               <Zap className="h-6 w-6 text-yellow-300 fill-yellow-300" />
             </div>
             <h1 className="font-display text-2xl font-bold text-white">
-              Creator Studio Access
+              {dict.auth.title}
             </h1>
             <p className="text-sm text-slate-400 mt-1">
-              Build quizzes, launch live rooms, and view leaderboards.
+              {dict.auth.subtitle}
             </p>
           </div>
 
           {!cloudMode && (
             <div className="mb-6 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 p-4">
               <p className="text-xs text-cyan-200 mb-3 leading-relaxed">
-                Running in <strong>Local Arcade Mode</strong>. Jump straight into the studio with pre-loaded starter quizzes—no cloud account needed!
+                {dict.auth.demoDescPrefix} <strong>{dict.auth.demoDescStrong}</strong>
+                {dict.auth.demoDescSuffix}
               </p>
               <button
                 type="button"
@@ -109,7 +115,7 @@ function AuthContent() {
                 className="arcade-tile flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-4 py-3 text-sm font-bold text-white"
               >
                 <Sparkles className="h-4 w-4" />
-                Enter Local Arcade Studio (Instant Demo)
+                {dict.auth.enterDemoBtn}
               </button>
             </div>
           )}
@@ -127,7 +133,7 @@ function AuthContent() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Sign In
+              {dict.auth.signInTab}
             </button>
             <button
               type="button"
@@ -141,19 +147,19 @@ function AuthContent() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              Create Account
+              {dict.auth.signUpTab}
             </button>
           </div>
 
-          {error && (
+          {activeError && (
             <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
-              {error}
+              {activeError}
             </div>
           )}
 
-          {notice && (
+          {activeNotice && (
             <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm text-emerald-200">
-              {notice}
+              {activeNotice}
             </div>
           )}
 
@@ -161,7 +167,7 @@ function AuthContent() {
             {mode === 'signup' && (
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                  Display Name
+                  {dict.auth.displayNameLabel}
                 </label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
@@ -170,7 +176,7 @@ function AuthContent() {
                     required
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Prof. Nova"
+                    placeholder={dict.auth.displayNamePlaceholder}
                     className="w-full rounded-xl border border-white/15 bg-[#090b14] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                   />
                 </div>
@@ -179,7 +185,7 @@ function AuthContent() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Email
+                {dict.auth.emailLabel}
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
@@ -188,7 +194,7 @@ function AuthContent() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="creator@school.edu"
+                  placeholder={dict.auth.emailPlaceholder}
                   className="w-full rounded-xl border border-white/15 bg-[#090b14] pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-violet-400 focus:outline-none"
                 />
               </div>
@@ -196,7 +202,7 @@ function AuthContent() {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                Password
+                {dict.auth.passwordLabel}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" />
@@ -218,10 +224,10 @@ function AuthContent() {
               className="arcade-tile w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3.5 text-sm font-bold text-white disabled:opacity-50"
             >
               {loading
-                ? 'Please wait...'
+                ? dict.common.pleaseWait
                 : mode === 'signin'
-                ? 'Sign In to Studio'
-                : 'Create Creator Account'}
+                ? dict.auth.signInSubmit
+                : dict.auth.signUpSubmit}
             </button>
           </form>
 
@@ -229,7 +235,7 @@ function AuthContent() {
             <>
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/10" />
-                <span className="text-xs uppercase text-slate-500">or</span>
+                <span className="text-xs uppercase text-slate-500">{dict.auth.orDivider}</span>
                 <div className="h-px flex-1 bg-white/10" />
               </div>
               <button
@@ -239,7 +245,7 @@ function AuthContent() {
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
                 <Chrome className="h-4 w-4 text-cyan-300" />
-                Continue with Google
+                {dict.auth.continueGoogle}
               </button>
             </>
           )}
@@ -254,7 +260,7 @@ export default function AuthPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center text-slate-400">
-          Loading...
+          ...
         </div>
       }
     >

@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { Question, QuestionType } from '@/types/game';
 
 interface QuestionEditorProps {
@@ -8,16 +9,18 @@ interface QuestionEditorProps {
   onChange: (updated: Question) => void;
 }
 
-const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
-  { value: 'quiz', label: 'Classic Quiz' },
-  { value: 'true_false', label: 'True / False' },
-  { value: 'puzzle', label: 'Puzzle Order' },
-  { value: 'type_answer', label: 'Type Answer' },
-];
-
 const TIME_OPTIONS = [10, 15, 20, 30, 60];
 
 export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
+  const { dict, t } = useI18n();
+
+  const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
+    { value: 'quiz', label: dict.questionTypes.quiz },
+    { value: 'true_false', label: dict.questionTypes.true_false },
+    { value: 'puzzle', label: dict.questionTypes.puzzle },
+    { value: 'type_answer', label: dict.questionTypes.type_answer },
+  ];
+
   const handleTypeChange = (nextType: QuestionType) => {
     if (nextType === question.type) return;
 
@@ -26,8 +29,8 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         ...question,
         type: 'true_false',
         options: [
-          { id: 'true', label: 'True', colorIndex: 1 },
-          { id: 'false', label: 'False', colorIndex: 0 },
+          { id: 'true', label: dict.questionEditor.trueLabel, colorIndex: 1 },
+          { id: 'false', label: dict.questionEditor.falseLabel, colorIndex: 0 },
         ],
         correct_answer: { optionId: 'true' },
       });
@@ -36,9 +39,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
 
     if (nextType === 'puzzle') {
       const items = [
-        { id: 'step-1', label: 'First item', colorIndex: 0 },
-        { id: 'step-2', label: 'Second item', colorIndex: 1 },
-        { id: 'step-3', label: 'Third item', colorIndex: 2 },
+        { id: 'step-1', label: dict.questionEditor.firstItem, colorIndex: 0 },
+        { id: 'step-2', label: dict.questionEditor.secondItem, colorIndex: 1 },
+        { id: 'step-3', label: dict.questionEditor.thirdItem, colorIndex: 2 },
       ];
       onChange({
         ...question,
@@ -60,12 +63,11 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       return;
     }
 
-    // quiz
     const opts = [
-      { id: 'a', label: 'Option A', colorIndex: 0 },
-      { id: 'b', label: 'Option B', colorIndex: 1 },
-      { id: 'c', label: 'Option C', colorIndex: 2 },
-      { id: 'd', label: 'Option D', colorIndex: 3 },
+      { id: 'a', label: t(dict.questionEditor.optionPrefix, { index: 'A' }), colorIndex: 0 },
+      { id: 'b', label: t(dict.questionEditor.optionPrefix, { index: 'B' }), colorIndex: 1 },
+      { id: 'c', label: t(dict.questionEditor.optionPrefix, { index: 'C' }), colorIndex: 2 },
+      { id: 'd', label: t(dict.questionEditor.optionPrefix, { index: 'D' }), colorIndex: 3 },
     ];
     onChange({
       ...question,
@@ -81,16 +83,16 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Question Mode
+            {dict.questionEditor.questionModeLabel}
           </label>
           <select
             value={question.type}
             onChange={(e) => handleTypeChange(e.target.value as QuestionType)}
             className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm font-semibold text-white focus:border-violet-400 focus:outline-none"
           >
-            {QUESTION_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
+            {QUESTION_TYPES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
               </option>
             ))}
           </select>
@@ -98,7 +100,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Timer
+            {dict.questionEditor.timerLabel}
           </label>
           <select
             value={question.time_limit}
@@ -109,7 +111,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
           >
             {TIME_OPTIONS.map((sec) => (
               <option key={sec} value={sec}>
-                {sec} seconds
+                {t(dict.questionEditor.secondsOption, { sec })}
               </option>
             ))}
           </select>
@@ -117,7 +119,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
 
         <div>
           <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            Points Multiplier
+            {dict.questionEditor.multiplierLabel}
           </label>
           <div className="grid grid-cols-2 rounded-xl border border-white/15 bg-[#090b14] p-1">
             {([1, 2] as const).map((mult) => (
@@ -133,7 +135,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {mult === 1 ? 'Standard (1x)' : 'Double (2x)'}
+                {mult === 1
+                  ? dict.questionEditor.standardMult
+                  : dict.questionEditor.doubleMult}
               </button>
             ))}
           </div>
@@ -143,13 +147,13 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       {/* Prompt */}
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-          Question Prompt
+          {dict.questionEditor.promptLabel}
         </label>
         <textarea
           rows={2}
           value={question.prompt}
           onChange={(e) => onChange({ ...question, prompt: e.target.value })}
-          placeholder="Ask something exciting..."
+          placeholder={dict.questionEditor.promptPlaceholder}
           className="w-full rounded-2xl border border-white/15 bg-[#090b14] px-4 py-3 text-base sm:text-lg font-semibold text-white placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none"
         />
       </div>
@@ -158,7 +162,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       <div>
         <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
           <ImageIcon className="h-3.5 w-3.5" />
-          <span>Optional Image URL</span>
+          <span>{dict.questionEditor.mediaUrlLabel}</span>
         </label>
         <input
           type="url"
@@ -166,7 +170,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
           onChange={(e) =>
             onChange({ ...question, media_url: e.target.value || null })
           }
-          placeholder="https://example.com/diagram.png"
+          placeholder={dict.questionEditor.mediaUrlPlaceholder}
           className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-violet-400 focus:outline-none"
         />
       </div>
@@ -176,7 +180,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Answer Choices (tap checkmark to mark correct)
+              {dict.questionEditor.choicesHeader}
             </span>
             {question.options.length < 4 && (
               <button
@@ -192,7 +196,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                       ...question.options,
                       {
                         id: nextId,
-                        label: `Option ${question.options.length + 1}`,
+                        label: t(dict.questionEditor.optionPrefix, {
+                          index: question.options.length + 1,
+                        }),
                         colorIndex: question.options.length % 4,
                       },
                     ],
@@ -200,7 +206,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/15"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Choice
+                <Plus className="h-3.5 w-3.5" /> {dict.questionEditor.addChoiceBtn}
               </button>
             )}
           </div>
@@ -226,7 +232,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                     onClick={() =>
                       onChange({ ...question, correct_answer: { optionId: opt.id } })
                     }
-                    title="Mark as correct answer"
+                    title={dict.questionEditor.markCorrectTitle}
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                       isCorrect
                         ? 'border-emerald-300 bg-emerald-500 text-slate-950'
@@ -244,7 +250,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                       );
                       onChange({ ...question, options: nextOpts });
                     }}
-                    placeholder={`Choice ${idx + 1}`}
+                    placeholder={t(dict.questionEditor.choicePlaceholder, {
+                      index: idx + 1,
+                    })}
                     className="flex-1 min-w-0 bg-transparent px-1 py-1 text-sm font-semibold text-white focus:outline-none"
                   />
                   {question.options.length > 2 && (
@@ -275,7 +283,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       {question.type === 'true_false' && (
         <div className="space-y-2">
           <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Select Correct Answer
+            {dict.questionEditor.selectCorrectLabel}
           </span>
           <div className="grid grid-cols-2 gap-3">
             {question.options.map((opt) => {
@@ -307,7 +315,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Items in Correct Order (1 → {question.options.length}) — shuffled for players
+              {t(dict.questionEditor.puzzleHeader, {
+                count: question.options.length,
+              })}
             </span>
             {question.options.length < 4 && (
               <button
@@ -318,7 +328,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                     ...question.options,
                     {
                       id: nextId,
-                      label: `Step ${question.options.length + 1}`,
+                      label: t(dict.questionEditor.stepPrefix, {
+                        index: question.options.length + 1,
+                      }),
                       colorIndex: question.options.length % 4,
                     },
                   ];
@@ -330,7 +342,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/15"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Item
+                <Plus className="h-3.5 w-3.5" /> {dict.questionEditor.addItemBtn}
               </button>
             )}
           </div>
@@ -385,7 +397,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Accepted Exact Answers (comma-separated or multiple entries)
+              {dict.questionEditor.acceptedAnswersHeader}
             </span>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
@@ -407,7 +419,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 }}
                 className="rounded border-white/20 bg-[#090b14]"
               />
-              Case-sensitive
+              {dict.questionEditor.caseSensitiveLabel}
             </label>
           </div>
 
@@ -428,7 +440,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 },
               });
             }}
-            placeholder="e.g. Milky Way, The Milky Way"
+            placeholder={dict.questionEditor.acceptedAnswersPlaceholder}
             className="w-full rounded-xl border border-emerald-400/30 bg-[#090b14] px-4 py-3 text-sm font-semibold text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
           />
         </div>

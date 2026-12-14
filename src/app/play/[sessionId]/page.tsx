@@ -20,6 +20,8 @@ import { soundFx } from '@/lib/audio/sound-fx';
 import { AnswerTiles } from '@/components/live/AnswerTiles';
 import { LeaderboardView } from '@/components/live/LeaderboardView';
 import { PodiumView } from '@/components/live/PodiumView';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type {
   AnswerPayload,
   GameSession,
@@ -31,6 +33,7 @@ import type {
 function PlayRoomContent() {
   const params = useParams<{ sessionId: string }>();
   const searchParams = useSearchParams();
+  const { dict, t, formatNumber } = useI18n();
   const sessionId = params.sessionId;
 
   const [session, setSession] = useState<GameSession | null>(null);
@@ -113,7 +116,7 @@ function PlayRoomContent() {
         const sess = await repository.getSessionById(sessionId);
         if (!active) return;
         if (!sess) {
-          setError('Game room not found.');
+          setError(dict.play.notFound);
           setLoading(false);
           return;
         }
@@ -128,7 +131,7 @@ function PlayRoomContent() {
         setPlayers(pList);
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : 'Failed to connect.');
+          setError(err instanceof Error ? err.message : dict.play.connectError);
         }
       } finally {
         if (active) setLoading(false);
@@ -138,7 +141,7 @@ function PlayRoomContent() {
     return () => {
       active = false;
     };
-  }, [sessionId]);
+  }, [dict.play.connectError, dict.play.notFound, sessionId]);
 
   // Reset per-question state on new question
   useEffect(() => {
@@ -257,14 +260,14 @@ function PlayRoomContent() {
       });
       await syncState();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit answer');
+      setError(err instanceof Error ? err.message : dict.play.submitError);
     }
   };
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-slate-300">
-        Connecting to Arcade Room...
+        {dict.play.connecting}
       </div>
     );
   }
@@ -272,12 +275,12 @@ function PlayRoomContent() {
   if (error || !session || !game) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-rose-300 text-lg">{error || 'Session not found.'}</p>
+        <p className="text-rose-300 text-lg">{error || dict.play.sessionMissing}</p>
         <Link
           href="/join"
           className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-slate-950"
         >
-          Join Another Room
+          {dict.play.joinAnotherRoom}
         </Link>
       </div>
     );
@@ -290,16 +293,16 @@ function PlayRoomContent() {
           <Ban className="h-8 w-8" />
         </div>
         <h1 className="font-display text-2xl font-bold text-white">
-          Removed from Room
+          {dict.play.removedTitle}
         </h1>
         <p className="text-sm text-slate-400 max-w-sm">
-          The host removed your nickname from this lobby. You can rejoin with a clean nickname.
+          {dict.play.removedDesc}
         </p>
         <Link
           href="/join"
           className="rounded-xl bg-cyan-500 px-5 py-3 text-sm font-bold text-slate-950"
         >
-          Return to Join Page
+          {dict.play.returnJoinBtn}
         </Link>
       </div>
     );
@@ -320,15 +323,16 @@ function PlayRoomContent() {
             </div>
             <div className="min-w-0">
               <p className="font-bold text-sm text-white truncate">
-                {me?.nickname ?? 'Player'}
+                {me?.nickname ?? dict.play.defaultPlayerName}
               </p>
               <p className="text-[11px] font-mono text-slate-400">
-                PIN {session.pin}
+                {t(dict.play.pinPrefix, { pin: session.pin })}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
             {me && me.streak >= 2 && (
               <span className="inline-flex items-center gap-1 rounded-xl bg-orange-500/20 border border-orange-400/30 px-2.5 py-1 text-xs font-bold text-orange-300">
                 <Flame className="h-3.5 w-3.5 fill-orange-400" />
@@ -336,7 +340,7 @@ function PlayRoomContent() {
               </span>
             )}
             <span className="rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3 py-1.5 font-mono text-sm font-extrabold text-cyan-300">
-              {(me?.score ?? 0).toLocaleString()} pts
+              {formatNumber(me?.score ?? 0)} {dict.common.pts}
             </span>
           </div>
         </div>
@@ -353,13 +357,13 @@ function PlayRoomContent() {
             </div>
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-bold text-emerald-300 mb-2">
-                You&apos;re in!
+                {dict.play.youreInBadge}
               </span>
               <h1 className="font-display text-3xl font-extrabold text-white">
-                {me?.nickname ?? 'Ready to Play'}
+                {me?.nickname ?? dict.play.readyToPlay}
               </h1>
               <p className="text-sm text-slate-400 mt-1">
-                See your name on the host screen? Hang tight until the host starts{' '}
+                {dict.play.hangTightPrefix}{' '}
                 <strong className="text-white">{game.title}</strong>!
               </p>
             </div>
@@ -370,15 +374,18 @@ function PlayRoomContent() {
         {session.status === 'QUESTION_INTRO' && currentQuestion && (
           <div className="rounded-3xl border border-violet-400/30 bg-[#121629]/95 p-10 text-center space-y-4 shadow-2xl">
             <p className="font-mono text-sm font-bold text-cyan-300">
-              Question {session.current_question_index + 1} of {game.questions.length}
+              {t(dict.host.questionCounter, {
+                current: session.current_question_index + 1,
+                total: game.questions.length,
+              })}
             </p>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-white">
-              Eyes Ready!
+              {dict.play.eyesReady}
             </h1>
             {currentQuestion.points_multiplier === 2 && (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950">
                 <Zap className="h-4 w-4 fill-slate-950" />
-                DOUBLE POINTS ROUND
+                {dict.play.doublePointsRound}
               </span>
             )}
           </div>
@@ -391,7 +398,10 @@ function PlayRoomContent() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-slate-300">
-                  Q{session.current_question_index + 1} / {game.questions.length}
+                  {t(dict.host.questionCompact, {
+                    current: session.current_question_index + 1,
+                    total: game.questions.length,
+                  })}
                 </span>
                 <span className="inline-flex items-center gap-1 font-mono text-cyan-300">
                   <Clock className="h-3.5 w-3.5" />
@@ -401,7 +411,9 @@ function PlayRoomContent() {
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
                 <div
                   className={`h-full rounded-full transition-all duration-200 ${
-                    secondsLeft <= 5 ? 'bg-rose-500' : 'bg-gradient-to-r from-violet-500 to-cyan-400'
+                    secondsLeft <= 5
+                      ? 'bg-rose-500'
+                      : 'bg-gradient-to-r from-violet-500 to-cyan-400'
                   }`}
                   style={{
                     width: `${Math.max(
@@ -421,7 +433,7 @@ function PlayRoomContent() {
               {currentQuestion.media_url && (
                 <img
                   src={currentQuestion.media_url}
-                  alt="Question visual"
+                  alt={dict.host.questionVisualAlt}
                   className="mx-auto max-h-44 rounded-xl object-contain"
                 />
               )}
@@ -430,10 +442,10 @@ function PlayRoomContent() {
             {submittedPayload ? (
               <div className="rounded-3xl border border-cyan-400/30 bg-cyan-500/10 p-8 text-center space-y-2">
                 <p className="font-display text-2xl font-bold text-white">
-                  Answer Locked In!
+                  {dict.play.answerLockedTitle}
                 </p>
                 <p className="text-sm text-cyan-200">
-                  Waiting for the timer or remaining players...
+                  {dict.play.answerLockedSubtitle}
                 </p>
               </div>
             ) : (
@@ -465,22 +477,26 @@ function PlayRoomContent() {
               <h1 className="font-display text-3xl font-extrabold text-white">
                 {myAnswer
                   ? myAnswer.is_correct
-                    ? 'Correct!'
-                    : 'Not Quite!'
-                  : "Time's Up!"}
+                    ? dict.play.correctTitle
+                    : dict.play.wrongTitle
+                  : dict.play.timesUpTitle}
               </h1>
 
               {myAnswer?.is_correct && (
                 <p className="font-mono text-2xl font-extrabold text-emerald-300">
-                  +{myAnswer.points_awarded.toLocaleString()} pts
+                  {t(dict.play.pointsEarned, {
+                    points: formatNumber(myAnswer.points_awarded),
+                  })}
                 </p>
               )}
 
               {myRank && (
                 <p className="text-sm text-slate-300">
-                  Current Place: <strong className="text-white">#{myRank}</strong> · Total{' '}
+                  {dict.play.currentPlacePrefix}{' '}
+                  <strong className="text-white">#{myRank}</strong> ·{' '}
+                  {dict.play.totalLabel}{' '}
                   <strong className="text-cyan-300">
-                    {(me?.score ?? 0).toLocaleString()}
+                    {formatNumber(me?.score ?? 0)}
                   </strong>
                 </p>
               )}
@@ -500,10 +516,10 @@ function PlayRoomContent() {
           <div className="space-y-4">
             {myRank && (
               <div className="rounded-2xl border border-cyan-400/30 bg-cyan-500/10 px-5 py-3.5 text-center text-sm font-semibold text-cyan-100">
-                You&apos;re in <strong className="text-white">#{myRank}</strong> place with{' '}
-                <strong className="font-mono text-cyan-300">
-                  {(me?.score ?? 0).toLocaleString()} pts
-                </strong>
+                {t(dict.play.leaderboardStanding, {
+                  rank: myRank,
+                  score: formatNumber(me?.score ?? 0),
+                })}
               </div>
             )}
             <LeaderboardView players={players} highlightPlayerId={playerId} limit={5} />
@@ -516,11 +532,13 @@ function PlayRoomContent() {
             {myRank && (
               <div className="rounded-2xl border border-amber-400/40 bg-amber-500/15 px-5 py-4 text-center">
                 <p className="font-display text-xl font-bold text-white">
-                  You finished #{myRank}!
+                  {t(dict.play.finishedTitle, { rank: myRank })}
                 </p>
                 <p className="text-sm text-amber-200 mt-0.5">
-                  Final Score: {(me?.score ?? 0).toLocaleString()} pts · Best Streak:{' '}
-                  {me?.best_streak ?? 0}
+                  {t(dict.play.finalSummary, {
+                    score: formatNumber(me?.score ?? 0),
+                    streak: me?.best_streak ?? 0,
+                  })}
                 </p>
               </div>
             )}
@@ -531,7 +549,7 @@ function PlayRoomContent() {
                 className="arcade-tile inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-violet-600 px-6 py-3.5 text-sm font-bold text-white"
               >
                 <Gamepad2 className="h-4 w-4" />
-                Join Another Game
+                {dict.play.joinAnotherGame}
               </Link>
             </div>
           </div>
@@ -546,7 +564,7 @@ export default function PlayRoomPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center text-slate-300">
-          Joining Arena...
+          ...
         </div>
       }
     >

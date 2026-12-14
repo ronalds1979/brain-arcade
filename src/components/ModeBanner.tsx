@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 
 export function ModeBanner() {
   const [dismissed, setDismissed] = useState(false);
+  const { dict } = useI18n();
   if (isSupabaseConfigured() || dismissed) return null;
 
   return (
@@ -14,17 +16,17 @@ export function ModeBanner() {
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
           <span>
-            <strong>Local Arcade Mode active:</strong> Play &amp; sync across browser tabs instantly with zero setup. Add Supabase keys in{' '}
+            <strong>{dict.modeBanner.strongLabel}</strong> {dict.modeBanner.bodyBefore}{' '}
             <code className="rounded bg-black/30 px-1.5 py-0.5 font-mono text-[11px] text-amber-100">
               .env.local
             </code>{' '}
-            for cross-device multiplayer &amp; cloud persistence.
+            {dict.modeBanner.bodyAfter}
           </span>
         </div>
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          aria-label="Dismiss banner"
+          aria-label={dict.modeBanner.dismiss}
           className="rounded-lg p-1 text-amber-300 hover:bg-amber-400/15"
         >
           <X className="h-4 w-4" />

@@ -19,7 +19,8 @@ import { QuestionEditor } from '@/components/studio/QuestionEditor';
 import { AiGeneratorModal } from '@/components/studio/AiGeneratorModal';
 import { repository } from '@/lib/data/repository';
 import { createId } from '@/lib/game/pin';
-import type { CreatorUser, Game, Question } from '@/types/game';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import type { CreatorUser, Game, Question, QuestionType } from '@/types/game';
 
 const ACCENT_COLORS = ['#7c3aed', '#06b6d4', '#ff3b5c', '#f5a600', '#00c864'];
 
@@ -27,6 +28,7 @@ function StudioContent() {
   const params = useParams<{ gameId: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { dict, t } = useI18n();
 
   const [user, setUser] = useState<CreatorUser | null>(null);
   const [game, setGame] = useState<Game | null>(null);
@@ -37,6 +39,19 @@ function StudioContent() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aiOpen, setAiOpen] = useState(searchParams.get('ai') === '1');
+
+  const shortTypeLabel = (type: QuestionType) => {
+    switch (type) {
+      case 'quiz':
+        return dict.questionTypes.quizShort;
+      case 'true_false':
+        return dict.questionTypes.true_falseShort;
+      case 'puzzle':
+        return dict.questionTypes.puzzleShort;
+      case 'type_answer':
+        return dict.questionTypes.type_answerShort;
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -53,7 +68,7 @@ function StudioContent() {
         const loaded = await repository.getGameWithQuestions(params.gameId);
         if (!active) return;
         if (!loaded) {
-          setError('Game not found.');
+          setError(dict.studio.notFound);
           setLoading(false);
           return;
         }
@@ -62,7 +77,7 @@ function StudioContent() {
         setQuestions(qs);
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : 'Failed to load studio');
+          setError(err instanceof Error ? err.message : dict.studio.loadError);
         }
       } finally {
         if (active) setLoading(false);
@@ -72,7 +87,7 @@ function StudioContent() {
     return () => {
       active = false;
     };
-  }, [params.gameId, router]);
+  }, [dict.studio.loadError, dict.studio.notFound, params.gameId, router]);
 
   const activeQuestion = questions[selectedIndex] ?? null;
 
@@ -84,7 +99,10 @@ function StudioContent() {
     try {
       const cleaned = questions.map((q) => {
         if (q.type === 'type_answer') {
-          const raw = (q.correct_answer as { acceptedAnswers?: string[]; caseSensitive?: boolean });
+          const raw = q.correct_answer as {
+            acceptedAnswers?: string[];
+            caseSensitive?: boolean;
+          };
           return {
             ...q,
             correct_answer: {
@@ -97,11 +115,11 @@ function StudioContent() {
       });
       const saved = await repository.saveGameWithQuestions(game, cleaned);
       setQuestions(saved.questions);
-      setStatusMsg('Saved!');
+      setStatusMsg(dict.studio.savedBadge);
       setTimeout(() => setStatusMsg(null), 2500);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save changes');
+      setError(err instanceof Error ? err.message : dict.studio.saveError);
       return false;
     } finally {
       setSaving(false);
@@ -111,7 +129,7 @@ function StudioContent() {
   const handleHostLive = async () => {
     if (!game || !user) return;
     if (questions.length === 0) {
-      setError('Add at least 1 question before hosting live.');
+      setError(dict.studio.addQuestionBeforeHostError);
       return;
     }
     const ok = await handleSave();
@@ -127,14 +145,14 @@ function StudioContent() {
       game_id: game.id,
       order_index: questions.length,
       type: 'quiz',
-      prompt: `Question ${questions.length + 1}`,
+      prompt: t(dict.studio.defaultQuestionPrompt, { index: questions.length + 1 }),
       time_limit: 20,
       points_multiplier: 1,
       options: [
-        { id: 'a', label: 'Option A', colorIndex: 0 },
-        { id: 'b', label: 'Option B', colorIndex: 1 },
-        { id: 'c', label: 'Option C', colorIndex: 2 },
-        { id: 'd', label: 'Option D', colorIndex: 3 },
+        { id: 'a', label: t(dict.questionEditor.optionPrefix, { index: 'A' }), colorIndex: 0 },
+        { id: 'b', label: t(dict.questionEditor.optionPrefix, { index: 'B' }), colorIndex: 1 },
+        { id: 'c', label: t(dict.questionEditor.optionPrefix, { index: 'C' }), colorIndex: 2 },
+        { id: 'd', label: t(dict.questionEditor.optionPrefix, { index: 'D' }), colorIndex: 3 },
       ],
       correct_answer: { optionId: 'a' },
     };
@@ -148,7 +166,7 @@ function StudioContent() {
     const copy: Question = {
       ...src,
       id: createId('q'),
-      prompt: `${src.prompt} (Copy)`,
+      prompt: `${src.prompt} ${dict.studio.questionCopySuffix}`,
     };
     const next = [...questions];
     next.splice(idx + 1, 0, copy);
@@ -177,7 +195,7 @@ function StudioContent() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <main className="flex-1 flex items-center justify-center p-8 text-slate-400">
-          Loading Game Studio...
+          {dict.studio.loading}
         </main>
       </div>
     );
@@ -188,9 +206,9 @@ function StudioContent() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <main className="flex-1 flex flex-col items-center justify-center p-8 gap-4">
-          <p className="text-rose-300">{error || 'Game not found.'}</p>
+          <p className="text-rose-300">{error || dict.studio.notFound}</p>
           <Link href="/dashboard" className="text-cyan-300 underline">
-            Back to Dashboard
+            {dict.common.backToDashboard}
           </Link>
         </main>
       </div>
@@ -216,7 +234,7 @@ function StudioContent() {
                 type="text"
                 value={game.title}
                 onChange={(e) => setGame({ ...game, title: e.target.value })}
-                placeholder="Game Title"
+                placeholder={dict.studio.gameTitlePlaceholder}
                 className="w-full bg-transparent font-display text-xl sm:text-2xl font-bold text-white focus:outline-none border-b border-transparent focus:border-violet-400 pb-0.5"
               />
               <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +242,7 @@ function StudioContent() {
                   type="text"
                   value={game.category}
                   onChange={(e) => setGame({ ...game, category: e.target.value })}
-                  placeholder="Category"
+                  placeholder={dict.studio.categoryPlaceholder}
                   className="w-32 rounded-lg border border-white/10 bg-[#090b14] px-2.5 py-1 text-xs font-semibold text-slate-200 focus:border-violet-400 focus:outline-none"
                 />
                 <div className="flex items-center gap-1.5">
@@ -233,7 +251,7 @@ function StudioContent() {
                       key={c}
                       type="button"
                       onClick={() => setGame({ ...game, cover_color: c })}
-                      aria-label={`Color ${c}`}
+                      aria-label={t(dict.studio.colorAria, { color: c })}
                       className={`h-5 w-5 rounded-full transition ${
                         game.cover_color === c ? 'ring-2 ring-white scale-110' : 'opacity-65'
                       }`}
@@ -255,7 +273,7 @@ function StudioContent() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-cyan-200 hover:bg-cyan-500/25"
             >
               <Sparkles className="h-4 w-4" />
-              AI Assist
+              {dict.studio.aiAssistBtn}
             </button>
 
             <button
@@ -265,7 +283,7 @@ function StudioContent() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/15 disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? dict.studio.savingBtn : dict.studio.saveBtn}
             </button>
 
             <button
@@ -275,7 +293,7 @@ function StudioContent() {
               className="arcade-tile inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-950 disabled:opacity-50"
             >
               <Play className="h-4 w-4 fill-slate-950" />
-              Host Live
+              {dict.studio.hostLiveBtn}
             </button>
           </div>
         </div>
@@ -292,7 +310,7 @@ function StudioContent() {
           <aside className="lg:col-span-4 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-sm font-bold uppercase tracking-wider text-slate-400">
-                Questions ({questions.length})
+                {t(dict.studio.questionsHeading, { count: questions.length })}
               </h2>
               <button
                 type="button"
@@ -300,7 +318,7 @@ function StudioContent() {
                 className="inline-flex items-center gap-1 rounded-xl bg-violet-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-violet-500"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add Question
+                {dict.studio.addQuestionBtn}
               </button>
             </div>
 
@@ -319,7 +337,8 @@ function StudioContent() {
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="font-mono text-xs font-bold text-cyan-300">
-                        Q{idx + 1} · {q.type.replace('_', '/')}
+                        {t(dict.studio.questionShort, { index: idx + 1 })} ·{' '}
+                        {shortTypeLabel(q.type)}
                       </span>
                       <div
                         className="flex items-center gap-1"
@@ -360,7 +379,7 @@ function StudioContent() {
                       </div>
                     </div>
                     <p className="text-sm font-semibold text-white line-clamp-2">
-                      {q.prompt || 'Untitled question'}
+                      {q.prompt || dict.studio.untitledQuestion}
                     </p>
                   </div>
                 );
@@ -381,7 +400,7 @@ function StudioContent() {
               />
             ) : (
               <div className="rounded-3xl border border-white/10 bg-[#121629] p-10 text-center text-slate-400">
-                Select or add a question to edit.
+                {dict.studio.selectPrompt}
               </div>
             )}
           </section>
@@ -417,7 +436,7 @@ export default function StudioPage() {
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center text-slate-400">
-          Loading Studio...
+          ...
         </div>
       }
     >

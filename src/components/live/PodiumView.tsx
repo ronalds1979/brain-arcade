@@ -6,6 +6,7 @@ import { Award, Crown, Sparkles } from 'lucide-react';
 import { getAvatarById } from '@/lib/game/avatars';
 import { rankPlayers } from '@/lib/game/scoring';
 import { soundFx } from '@/lib/audio/sound-fx';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { Player } from '@/types/game';
 
 interface PodiumViewProps {
@@ -14,6 +15,7 @@ interface PodiumViewProps {
 }
 
 export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
+  const { dict, formatNumber } = useI18n();
   const ranked = rankPlayers(players);
   const first = ranked[0];
   const second = ranked[1];
@@ -78,7 +80,7 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
             {player.nickname}
           </p>
           <p className="font-mono text-xs sm:text-sm font-bold text-cyan-300">
-            {player.score.toLocaleString()} pts
+            {formatNumber(player.score)} {dict.common.pts}
           </p>
         </div>
         <div
@@ -98,12 +100,12 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
         <div className="flex items-center justify-center gap-2 mb-6">
           <Sparkles className="h-6 w-6 text-amber-300" />
           <h2 className="font-display text-2xl sm:text-4xl font-bold text-white">
-            Final Podium
+            {dict.live.finalPodium}
           </h2>
         </div>
 
         {ranked.length === 0 ? (
-          <p className="text-center text-slate-400 py-8">No players completed this match.</p>
+          <p className="text-center text-slate-400 py-8">{dict.live.noPlayersCompleted}</p>
         ) : (
           <div className="mx-auto flex max-w-2xl items-end gap-3 sm:gap-5 pt-4">
             {renderStep(
@@ -135,7 +137,7 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
         <div className="rounded-3xl border border-white/10 bg-[#121629]/90 p-5">
           <div className="flex items-center gap-2 mb-3 text-sm font-semibold text-slate-300">
             <Award className="h-4 w-4 text-violet-400" />
-            <span>Final Standings</span>
+            <span>{dict.live.finalStandings}</span>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {rest.map((p) => {
@@ -157,7 +159,7 @@ export function PodiumView({ players, highlightPlayerId }: PodiumViewProps) {
                     <span className="font-semibold text-white truncate">{p.nickname}</span>
                   </div>
                   <span className="font-mono text-sm font-bold text-cyan-300">
-                    {p.score.toLocaleString()}
+                    {formatNumber(p.score)}
                   </span>
                 </div>
               );

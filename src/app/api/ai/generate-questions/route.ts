@@ -16,7 +16,14 @@ const RequestSchema = z.object({
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
   questionTypes: z.array(QuestionTypeSchema).min(1).default(['quiz', 'true_false']),
   gameId: z.string().optional(),
+  locale: z.enum(['en-US', 'es-ES', 'pt-BR']).optional(),
 });
+
+const LOCALE_LANGUAGE_NAMES: Record<'en-US' | 'es-ES' | 'pt-BR', string> = {
+  'en-US': 'English (US)',
+  'es-ES': 'Spanish (Spain)',
+  'pt-BR': 'Portuguese (Brazil)',
+};
 
 const RESPONSE_JSON_SCHEMA = {
   type: 'object',
@@ -195,7 +202,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const { topicOrText, count, difficulty, questionTypes, gameId } = parsedReq.data;
+  const { topicOrText, count, difficulty, questionTypes, gameId, locale } =
+    parsedReq.data;
+  const languageHint = locale
+    ? `Write all prompts, options, puzzle items, and accepted answers in ${LOCALE_LANGUAGE_NAMES[locale]}, unless the user's pasted source text is clearly written in a different language (in which case match the source text's language).`
+    : 'Match the language of the topic or source text provided by the user.';
 
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -205,6 +216,7 @@ export async function POST(request: Request) {
       system_instruction: [
         'You are an expert educational game designer creating engaging, accurate live multiplayer quiz questions for BrainArcade.',
         'Generate clear, concise prompts suitable for fast-paced live play on phones and classroom screens.',
+        languageHint,
         'Rules per question type:',
         '- quiz: provide exactly 4 concise options in "options" and set "correct_option_index" (0..3).',
         '- true_false: set "correct_boolean" to true or false; prompt should be a clear statement.',

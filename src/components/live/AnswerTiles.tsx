@@ -12,6 +12,7 @@ import {
   Triangle,
 } from 'lucide-react';
 import { getShuffledPuzzleOptions } from '@/lib/game/pin';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { AnswerPayload, Question } from '@/types/game';
 
 export const ARCADE_COLORS = [
@@ -72,6 +73,7 @@ export function AnswerTiles({
   revealCorrect = false,
   onSubmit,
 }: AnswerTilesProps) {
+  const { dict, t } = useI18n();
   const initialPuzzleOrder = useMemo(
     () =>
       question.type === 'puzzle'
@@ -183,7 +185,7 @@ export function AnswerTiles({
                       type="button"
                       onClick={() => moveItem(idx, -1)}
                       disabled={idx === 0}
-                      aria-label={`Move ${item.label} up`}
+                      aria-label={t(dict.live.moveUpAria, { label: item.label })}
                       className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/30 text-white transition hover:bg-black/45 disabled:opacity-30"
                     >
                       <ArrowUp className="h-5 w-5" />
@@ -192,7 +194,7 @@ export function AnswerTiles({
                       type="button"
                       onClick={() => moveItem(idx, 1)}
                       disabled={idx === displayItems.length - 1}
-                      aria-label={`Move ${item.label} down`}
+                      aria-label={t(dict.live.moveDownAria, { label: item.label })}
                       className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/30 text-white transition hover:bg-black/45 disabled:opacity-30"
                     >
                       <ArrowDown className="h-5 w-5" />
@@ -213,7 +215,7 @@ export function AnswerTiles({
             className="arcade-tile mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white"
           >
             <Send className="h-5 w-5" />
-            Lock In Sequence
+            {dict.live.lockInSequence}
           </button>
         )}
       </div>
@@ -228,7 +230,7 @@ export function AnswerTiles({
     return (
       <div className="rounded-2xl border border-cyan-400/30 bg-[#121629]/80 p-6 text-center">
         <p className="text-sm uppercase tracking-wider text-cyan-300 font-semibold mb-2">
-          Type Answer Mode
+          {dict.live.typeAnswerMode}
         </p>
         {revealCorrect ? (
           <div className="inline-flex flex-wrap items-center justify-center gap-2">
@@ -243,7 +245,7 @@ export function AnswerTiles({
           </div>
         ) : (
           <p className="text-slate-300 text-base">
-            Players are typing their exact answer on their devices...
+            {dict.live.playersTyping}
           </p>
         )}
       </div>
@@ -264,7 +266,7 @@ export function AnswerTiles({
         value={typedText}
         onChange={(e) => setTypedText(e.target.value)}
         disabled={disabled}
-        placeholder="Type your exact answer..."
+        placeholder={dict.live.typePlaceholder}
         autoComplete="off"
         className="w-full rounded-2xl border-2 border-cyan-400/40 bg-[#121629] px-5 py-4 text-lg font-semibold text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none disabled:opacity-60"
       />
@@ -274,7 +276,7 @@ export function AnswerTiles({
         className="arcade-tile flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-4 text-lg font-bold text-white disabled:opacity-40"
       >
         <Send className="h-5 w-5" />
-        Submit Answer
+        {dict.live.submitAnswer}
       </button>
     </form>
   );

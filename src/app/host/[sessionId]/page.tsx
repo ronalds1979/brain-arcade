@@ -30,6 +30,8 @@ import { AnswerTiles } from '@/components/live/AnswerTiles';
 import { ResultChart } from '@/components/live/ResultChart';
 import { LeaderboardView } from '@/components/live/LeaderboardView';
 import { PodiumView } from '@/components/live/PodiumView';
+import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { useI18n } from '@/lib/i18n/I18nProvider';
 import type {
   AnswerPayload,
   GameSession,
@@ -41,6 +43,7 @@ import type {
 export default function HostRoomPage() {
   const params = useParams<{ sessionId: string }>();
   const router = useRouter();
+  const { dict, t } = useI18n();
   const sessionId = params.sessionId;
 
   const [session, setSession] = useState<GameSession | null>(null);
@@ -108,7 +111,7 @@ export default function HostRoomPage() {
         const sess = await repository.getSessionById(sessionId);
         if (!active) return;
         if (!sess) {
-          setError('Live session not found.');
+          setError(dict.host.notFound);
           setLoading(false);
           return;
         }
@@ -129,7 +132,7 @@ export default function HostRoomPage() {
         }
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : 'Failed to load room');
+          setError(err instanceof Error ? err.message : dict.host.loadError);
         }
       } finally {
         if (active) setLoading(false);
@@ -139,7 +142,7 @@ export default function HostRoomPage() {
     return () => {
       active = false;
     };
-  }, [sessionId]);
+  }, [dict.host.loadError, dict.host.notFound, sessionId]);
 
   // Generate QR code once joinUrl is ready
   useEffect(() => {
@@ -444,7 +447,7 @@ export default function HostRoomPage() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center text-slate-300">
-        Launching Arcade Room...
+        {dict.host.launching}
       </div>
     );
   }
@@ -452,12 +455,12 @@ export default function HostRoomPage() {
   if (error || !session || !game) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-rose-300 text-lg">{error || 'Room unavailable.'}</p>
+        <p className="text-rose-300 text-lg">{error || dict.host.unavailable}</p>
         <Link
           href="/dashboard"
           className="rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white"
         >
-          Back to Dashboard
+          {dict.common.backToDashboard}
         </Link>
       </div>
     );
@@ -480,14 +483,16 @@ export default function HostRoomPage() {
             <Link
               href="/dashboard"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
-              title="Back to Studio"
+              title={dict.host.backToStudioTitle}
             >
               <Home className="h-4 w-4" />
             </Link>
             <div className="min-w-0">
               <p className="text-xs text-slate-400 truncate">{game.title}</p>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-cyan-300">PIN:</span>
+                <span className="text-xs font-semibold text-cyan-300">
+                  {dict.host.pinLabel}
+                </span>
                 <span className="font-mono text-sm sm:text-base font-extrabold tracking-widest text-white">
                   {session.pin}
                 </span>
@@ -496,6 +501,7 @@ export default function HostRoomPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageSwitcher compact />
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200">
               <Users className="h-3.5 w-3.5 text-cyan-300" />
               {activePlayers.length}
@@ -503,7 +509,7 @@ export default function HostRoomPage() {
             <button
               type="button"
               onClick={handleToggleMute}
-              aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+              aria-label={muted ? dict.host.unmuteAria : dict.host.muteAria}
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white"
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -520,7 +526,7 @@ export default function HostRoomPage() {
             <div className="lg:col-span-5 rounded-3xl border border-cyan-400/30 bg-[#121629]/95 p-6 text-center shadow-2xl space-y-5">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-cyan-300 mb-1">
-                  Join at /join with PIN
+                  {dict.host.joinInstruction}
                 </p>
                 <div className="rounded-2xl border border-white/10 bg-[#090b14] py-4 px-3">
                   <span className="font-mono text-5xl sm:text-6xl font-extrabold tracking-[0.18em] text-white">
@@ -533,7 +539,7 @@ export default function HostRoomPage() {
                 <div className="mx-auto w-44 rounded-2xl bg-white p-2.5 shadow-lg">
                   <img
                     src={qrDataUrl}
-                    alt={`QR code for PIN ${session.pin}`}
+                    alt={t(dict.host.qrAlt, { pin: session.pin })}
                     className="h-full w-full"
                   />
                 </div>
@@ -550,7 +556,7 @@ export default function HostRoomPage() {
                   ) : (
                     <Copy className="h-3.5 w-3.5" />
                   )}
-                  {copied ? 'Link Copied!' : 'Copy Join Link'}
+                  {copied ? dict.host.linkCopied : dict.host.copyJoinLink}
                 </button>
 
                 <a
@@ -560,7 +566,7 @@ export default function HostRoomPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/15 px-3.5 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
-                  Open Player Tab
+                  {dict.host.openPlayerTab}
                 </a>
               </div>
             </div>
@@ -570,10 +576,12 @@ export default function HostRoomPage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-                    Waiting for Players...
+                    {dict.host.waitingTitle}
                   </h1>
                   <p className="text-sm text-slate-400">
-                    {game.questions.length} questions ready · Click Start when everyone is in.
+                    {t(dict.host.questionsReady, {
+                      count: game.questions.length,
+                    })}
                   </p>
                 </div>
 
@@ -584,7 +592,7 @@ export default function HostRoomPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10"
                   >
                     <Bot className="h-4 w-4 text-violet-300" />
-                    + Demo Bot
+                    {dict.host.addDemoBot}
                   </button>
 
                   <button
@@ -594,7 +602,7 @@ export default function HostRoomPage() {
                     className="arcade-tile inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-6 py-3 text-sm sm:text-base font-extrabold text-slate-950 disabled:opacity-40"
                   >
                     <Play className="h-4 w-4 fill-slate-950" />
-                    START GAME
+                    {dict.host.startGame}
                   </button>
                 </div>
               </div>
@@ -602,10 +610,12 @@ export default function HostRoomPage() {
               {activePlayers.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 bg-[#090b14]/60 py-14 text-center space-y-2">
                   <p className="text-slate-300 font-semibold">
-                    No players in the lobby yet
+                    {dict.host.noPlayersYet}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Share PIN <span className="font-mono text-cyan-300">{session.pin}</span>, open a Player Tab, or add a Demo Bot to test!
+                    {dict.host.sharePinHintPrefix}{' '}
+                    <span className="font-mono text-cyan-300">{session.pin}</span>
+                    {dict.host.sharePinHintSuffix}
                   </p>
                 </div>
               ) : (
@@ -628,7 +638,7 @@ export default function HostRoomPage() {
                         <button
                           type="button"
                           onClick={() => handleKickPlayer(p.id)}
-                          title={`Kick ${p.nickname}`}
+                          title={t(dict.host.kickTitle, { nickname: p.nickname })}
                           className="rounded-lg p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -646,11 +656,15 @@ export default function HostRoomPage() {
         {session.status === 'QUESTION_INTRO' && currentQuestion && (
           <div className="mx-auto max-w-2xl py-14 text-center space-y-6">
             <span className="inline-flex items-center gap-2 rounded-full border border-violet-400/40 bg-violet-500/20 px-4 py-1.5 text-sm font-bold text-violet-200">
-              Question {session.current_question_index + 1} of {game.questions.length}
-              {currentQuestion.points_multiplier === 2 && ' · 2x DOUBLE POINTS'}
+              {t(dict.host.questionCounter, {
+                current: session.current_question_index + 1,
+                total: game.questions.length,
+              })}
+              {currentQuestion.points_multiplier === 2 &&
+                ` · ${dict.host.doublePointsBadge}`}
             </span>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold text-white">
-              Get Ready!
+              {dict.host.getReady}
             </h1>
             <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-full border-4 border-cyan-400 bg-cyan-500/15 shadow-2xl shadow-cyan-500/30">
               <span className="font-mono text-6xl font-extrabold text-cyan-300">
@@ -666,12 +680,15 @@ export default function HostRoomPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
                 <span className="rounded-xl bg-white/10 px-3.5 py-1.5 font-mono text-sm font-bold text-white">
-                  Q{session.current_question_index + 1} / {game.questions.length}
+                  {t(dict.host.questionCompact, {
+                    current: session.current_question_index + 1,
+                    total: game.questions.length,
+                  })}
                 </span>
                 {currentQuestion.points_multiplier === 2 && (
                   <span className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950">
                     <Zap className="h-3.5 w-3.5 fill-slate-950" />
-                    2X POINTS
+                    {dict.host.twoXPoints}
                   </span>
                 )}
               </div>
@@ -683,7 +700,7 @@ export default function HostRoomPage() {
                     {activePlayers.length}
                   </p>
                   <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                    Answered
+                    {dict.host.answeredLabel}
                   </p>
                 </div>
 
@@ -699,7 +716,7 @@ export default function HostRoomPage() {
                   }
                   className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-white/15"
                 >
-                  End Question
+                  {dict.host.endQuestionBtn}
                 </button>
               </div>
             </div>
@@ -711,7 +728,7 @@ export default function HostRoomPage() {
               {currentQuestion.media_url && (
                 <img
                   src={currentQuestion.media_url}
-                  alt="Question visual"
+                  alt={dict.host.questionVisualAlt}
                   className="mx-auto max-h-60 rounded-2xl border border-white/10 object-contain"
                 />
               )}
@@ -727,7 +744,9 @@ export default function HostRoomPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-                  Question {session.current_question_index + 1} Results
+                  {t(dict.host.questionResultsLabel, {
+                    index: session.current_question_index + 1,
+                  })}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
                   {currentQuestion.prompt}
@@ -741,8 +760,8 @@ export default function HostRoomPage() {
               >
                 <span>
                   {session.current_question_index >= game.questions.length - 1
-                    ? 'Show Final Podium'
-                    : 'Show Leaderboard'}
+                    ? dict.host.showFinalPodium
+                    : dict.host.showLeaderboard}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -768,7 +787,7 @@ export default function HostRoomPage() {
                 onClick={handleAdvance}
                 className="arcade-tile inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 px-8 py-4 text-base font-extrabold text-slate-950"
               >
-                <span>Next Question</span>
+                <span>{dict.host.nextQuestion}</span>
                 <ArrowRight className="h-5 w-5" />
               </button>
             </div>
@@ -786,14 +805,14 @@ export default function HostRoomPage() {
                 className="arcade-tile inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-6 py-3.5 text-sm font-bold text-white"
               >
                 <RotateCcw className="h-4 w-4" />
-                Host Again
+                {dict.host.hostAgain}
               </button>
               <Link
                 href="/dashboard"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-6 py-3.5 text-sm font-bold text-white hover:bg-white/15"
               >
                 <Home className="h-4 w-4" />
-                Back to Dashboard
+                {dict.common.backToDashboard}
               </Link>
             </div>
           </div>

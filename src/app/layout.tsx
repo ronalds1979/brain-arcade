@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { PwaRegister } from '@/components/PwaRegister';
+import { I18nProvider } from '@/lib/i18n/I18nProvider';
 
 export const metadata: Metadata = {
   title: {
@@ -49,8 +50,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen arcade-grid-bg text-slate-100 antialiased selection:bg-violet-500/40 selection:text-white">
-        <PwaRegister />
-        {children}
+        <I18nProvider>
+          <PwaRegister />
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );
