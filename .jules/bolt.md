@@ -1,0 +1,5 @@
+# Bolt's Journal - Critical Performance Learnings
+
+## 2026-12-15 - Avoid Per-Answer `listPlayers()` Storms & Channel Re-Subscriptions in Host Room
+**Learning:** `RoomChannel` emits `answer_submitted` twice per player answer (once via Supabase Broadcast and once via `postgres_changes` INSERT). Calling `repository.listPlayers(sessionId)` inside the Host room's `answer_submitted` handler triggered ~2×N Supabase queries and full Host page re-renders per question (60+ queries/question in a 30-player room) even though `ACTIVE_QUESTION` never displays scores/streaks and `transitionTo('QUESTION_RESULT')` already fetches fresh `[players, answers]` via `Promise.all`. Additionally, including `refreshRoomData` (which depends on `game`) in the `RoomChannel` `useEffect` dependency array caused an unnecessary WebSocket unsubscribe/re-subscribe as soon as `game` finished loading.
+**Action:** Keep Realtime `answer_submitted` updates purely in-memory on `answers` during `ACTIVE_QUESTION`, and store `refreshRoomData` in a `useRef` so the `RoomChannel` subscription effect depends only on `[sessionId]`.

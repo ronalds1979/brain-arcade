@@ -71,6 +71,7 @@ export default function HostRoomPage() {
   const [demoBotIds, setDemoBotIds] = useState<string[]>([]);
 
   const channelRef = useRef<RoomChannel | null>(null);
+  const refreshRoomDataRef = useRef<((sessOverride?: GameSession) => Promise<void>) | null>(null);
   const advancingRef = useRef(false);
 
   const activePlayers = useMemo(
@@ -178,7 +179,13 @@ export default function HostRoomPage() {
       .catch(() => undefined);
   }, [joinUrl]);
 
+  useEffect(() => {
+    refreshRoomDataRef.current = refreshRoomData;
+  }, [refreshRoomData]);
+
   // Subscribe to realtime room channel
+  // ⚡ Bolt: Keep refreshRoomData in a ref so the Realtime channel subscribes once per sessionId
+  // instead of tearing down and re-subscribing when `game` finishes loading.
   useEffect(() => {
     if (!sessionId) return;
     const channel = new RoomChannel(sessionId, (event) => {
@@ -196,14 +203,16 @@ export default function HostRoomPage() {
           )
         );
       } else if (event.type === 'answer_submitted') {
+        // ⚡ Bolt: Avoid firing repository.listPlayers() on every answer_submitted event
+        // (triggered twice per player via broadcast + postgres_changes = ~60 queries/question in a 30-player room).
+        // ACTIVE_QUESTION only needs answer counts, and transitionTo('QUESTION_RESULT') fetches fresh players before scores render.
         setAnswers((prev) =>
           prev.some((a) => a.id === event.answer.id)
             ? prev
             : [...prev, event.answer]
         );
-        repository.listPlayers(sessionId).then(setPlayers).catch(() => undefined);
       } else if (event.type === 'sync_refresh') {
-        refreshRoomData();
+        refreshRoomDataRef.current?.();
       }
     });
     channel.subscribe();
@@ -213,7 +222,7 @@ export default function HostRoomPage() {
       channel.unsubscribe();
       channelRef.current = null;
     };
-  }, [refreshRoomData, sessionId]);
+  }, [sessionId]);
 
   // Transition helper
   const transitionTo = useCallback(
