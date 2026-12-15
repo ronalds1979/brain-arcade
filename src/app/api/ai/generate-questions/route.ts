@@ -14,10 +14,54 @@ const RequestSchema = z.object({
   topicOrText: z.string().trim().min(2).max(6000),
   count: z.number().int().min(3).max(10).default(5),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
-  questionTypes: z.array(QuestionTypeSchema).min(1).default(['quiz', 'true_false']),
-  gameId: z.string().optional(),
+  questionTypes: z.array(QuestionTypeSchema).min(1).max(4).default(['quiz', 'true_false']),
+  gameId: z.string().trim().max(128).optional(),
   locale: z.enum(['en-US', 'es-ES', 'pt-BR']).optional(),
 });
+
+// 🛡️ Sentinel: Bound per-client AI generation rate to protect Gemini API quota/billing from abuse
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const RATE_LIMIT_MAX_KEYS = 1000;
+const rateLimitHits = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(clientKey: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const entry = rateLimitHits.get(clientKey);
+  if (!entry || now >= entry.resetAt) {
+    if (rateLimitHits.size >= RATE_LIMIT_MAX_KEYS) {
+      for (const [k, v] of rateLimitHits) {
+        if (now >= v.resetAt) rateLimitHits.delete(k);
+      }
+      if (rateLimitHits.size >= RATE_LIMIT_MAX_KEYS) {
+        const oldest = rateLimitHits.keys().next().value;
+        if (oldest !== undefined) rateLimitHits.delete(oldest);
+      }
+    }
+    rateLimitHits.set(clientKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  entry.count += 1;
+  if (entry.count > RATE_LIMIT_MAX_REQUESTS) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+// 🛡️ Sentinel: Block cross-site/cross-origin POST abuse against the paid Gemini endpoint
+function isSameOriginRequest(request: Request): boolean {
+  const secFetchSite = (request.headers.get('sec-fetch-site') ?? '').trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+  const origin = (request.headers.get('origin') ?? '').trim();
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
 
 const LOCALE_LANGUAGE_NAMES: Record<'en-US' | 'es-ES' | 'pt-BR', string> = {
   'en-US': 'English (US)',
@@ -176,14 +220,34 @@ function normalizeGeneratedQuestions(
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { error: 'Cross-origin request blocked.' },
+      { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+    );
+  }
+
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const clientKey = forwarded || request.headers.get('x-real-ip')?.trim() || 'local';
+  const rateCheck = checkRateLimit(clientKey);
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: 'Too many AI generation requests. Please try again shortly.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(rateCheck.retryAfterSec),
+          'Cache-Control': 'private, no-store',
+        },
+      }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
-      {
-        error:
-          'GEMINI_API_KEY is not configured. Add GEMINI_API_KEY to .env.local to enable AI question generation.',
-      },
-      { status: 503 }
+      { error: 'AI question generation is not configured.' },
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } }
     );
   }
 
@@ -250,10 +314,16 @@ export async function POST(request: Request) {
       gameId ?? 'draft'
     );
 
-    return NextResponse.json({ questions });
+    return NextResponse.json(
+      { questions },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Failed to generate questions via Gemini.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    // 🛡️ Sentinel: Log detailed errors server-side and return a generic message to avoid leaking SDK/upstream internals
+    console.error('AI question generation failed', err instanceof Error ? err.name : 'UnknownError');
+    return NextResponse.json(
+      { error: 'Failed to generate questions. Please try again shortly.' },
+      { status: 500, headers: { 'Cache-Control': 'private, no-store' } }
+    );
   }
 }

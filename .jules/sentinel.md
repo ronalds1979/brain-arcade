@@ -1,0 +1,4 @@
+## 2026-12-15 - Unrate-Limited AI Endpoint, Cross-Origin Abuse & Error Leakage
+**Vulnerability:** `POST /api/ai/generate-questions` (`src/app/api/ai/generate-questions/route.ts`) lacked rate limiting and same-origin/Fetch-Metadata checks, returned raw `err.message` strings on HTTP 500, and exposed the `GEMINI_API_KEY` env var name on HTTP 503.
+**Learning:** Server-side AI generation routes backed by a paid `GEMINI_API_KEY` are vulnerable to cross-site quota exhaustion and internal SDK error disclosure if they omit per-client rate limits, `Origin`/`Sec-Fetch-Site` enforcement, and generic error responses.
+**Prevention:** Enforce same-origin/Fetch-Metadata checks, bounded per-IP rate limiting, `Cache-Control: private, no-store`, and generic client error messages across all Next.js API routes that invoke external paid services.
