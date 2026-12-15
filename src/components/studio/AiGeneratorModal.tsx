@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Minus, Plus, Sparkles, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { Question, QuestionType } from '@/types/game';
@@ -28,6 +28,27 @@ export function AiGeneratorModal({
   ]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const topicRef = useRef<HTMLTextAreaElement | null>(null);
+  const loadingRef = useRef(false);
+  loadingRef.current = loading;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    topicRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loadingRef.current) {
+        onCloseRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      prevFocus?.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -79,21 +100,35 @@ export function AiGeneratorModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-3xl border border-cyan-400/30 bg-[#121629] p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      onClick={() => {
+        if (!loading) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-generator-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg rounded-3xl border border-cyan-400/30 bg-[#121629] p-6 shadow-2xl"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-cyan-300" />
-            <h2 className="font-display text-xl font-bold text-white">
+            <Sparkles className="h-5 w-5 text-cyan-300" aria-hidden="true" />
+            <h2 id="ai-generator-modal-title" className="font-display text-xl font-bold text-white">
               {dict.aiModal.title}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+            disabled={loading}
+            aria-label={dict.a11y.closeBtn}
+            title={dict.a11y.closeBtn}
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -102,17 +137,19 @@ export function AiGeneratorModal({
         </p>
 
         {error && (
-          <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs sm:text-sm text-rose-200">
+          <div role="alert" className="mb-4 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs sm:text-sm text-rose-200">
             {error}
           </div>
         )}
 
         <form onSubmit={handleGenerate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label htmlFor="ai-modal-topic" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               {dict.aiModal.topicLabel}
             </label>
             <textarea
+              id="ai-modal-topic"
+              ref={topicRef}
               required
               rows={4}
               value={topicOrText}
@@ -124,7 +161,7 @@ export function AiGeneratorModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="ai-modal-count" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 {t(dict.aiModal.questionsCountLabel, { count })}
               </label>
               <div className="flex items-center gap-2">
@@ -135,9 +172,10 @@ export function AiGeneratorModal({
                   aria-label={dict.a11y.decreaseQuestionsAria}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#090b14] text-white hover:bg-white/10 disabled:opacity-35"
                 >
-                  <Minus className="h-4 w-4" />
+                  <Minus className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <input
+                  id="ai-modal-count"
                   type="range"
                   min={3}
                   max={10}
@@ -152,16 +190,17 @@ export function AiGeneratorModal({
                   aria-label={dict.a11y.increaseQuestionsAria}
                   className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-[#090b14] text-white hover:bg-white/10 disabled:opacity-35"
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="ai-modal-difficulty" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 {dict.aiModal.difficultyLabel}
               </label>
               <select
+                id="ai-modal-difficulty"
                 value={difficulty}
                 onChange={(e) =>
                   setDifficulty(e.target.value as 'easy' | 'medium' | 'hard')
@@ -176,16 +215,17 @@ export function AiGeneratorModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <p id="ai-modal-modes-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               {dict.aiModal.modesLabel}
-            </label>
-            <div className="flex flex-wrap gap-2">
+            </p>
+            <div role="group" aria-labelledby="ai-modal-modes-label" className="flex flex-wrap gap-2">
               {MODE_OPTIONS.map((m) => {
                 const active = selectedTypes.includes(m.type);
                 return (
                   <button
                     key={m.type}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleType(m.type)}
                     className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       active
@@ -203,16 +243,17 @@ export function AiGeneratorModal({
           <button
             type="submit"
             disabled={loading || !topicOrText.trim()}
+            aria-busy={loading}
             className="arcade-tile flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-5 py-3.5 text-sm font-bold text-white disabled:opacity-50"
           >
             {loading ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 {dict.aiModal.generatingBtn}
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 {t(dict.aiModal.generateBtn, { count })}
               </>
             )}
