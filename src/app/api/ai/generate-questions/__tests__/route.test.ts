@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import nextConfig from '../../../../../../next.config';
 import { POST } from '../route';
 
 describe('POST /api/ai/generate-questions security guards', () => {
@@ -57,5 +58,16 @@ describe('POST /api/ai/generate-questions security guards', () => {
         process.env.GEMINI_API_KEY = originalKey;
       }
     }
+  });
+
+  it('configures baseline HTTP security headers and disables X-Powered-By in next.config.ts', async () => {
+    expect(nextConfig.poweredByHeader).toBe(false);
+    const rules = await nextConfig.headers?.();
+    const globalRule = rules?.find((r) => r.source === '/:path*');
+    const headerMap = new Map(globalRule?.headers.map((h) => [h.key, h.value]) ?? []);
+    expect(headerMap.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(headerMap.get('X-Frame-Options')).toBe('DENY');
+    expect(headerMap.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(headerMap.get('Strict-Transport-Security')).toContain('max-age=31536000');
   });
 });
