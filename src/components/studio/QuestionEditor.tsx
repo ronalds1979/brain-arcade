@@ -82,10 +82,11 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       {/* Top Controls: Type, Timer, Multiplier */}
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+          <label htmlFor="qe-mode" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
             {dict.questionEditor.questionModeLabel}
           </label>
           <select
+            id="qe-mode"
             value={question.type}
             onChange={(e) => handleTypeChange(e.target.value as QuestionType)}
             className="w-full rounded-xl border border-white/15 bg-[#090b14] px-3.5 py-2.5 text-sm font-semibold text-white focus:border-violet-400 focus:outline-none"
@@ -99,10 +100,11 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+          <label htmlFor="qe-timer" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
             {dict.questionEditor.timerLabel}
           </label>
           <select
+            id="qe-timer"
             value={question.time_limit}
             onChange={(e) =>
               onChange({ ...question, time_limit: Number(e.target.value) })
@@ -118,14 +120,15 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+          <span id="qe-multiplier-label" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
             {dict.questionEditor.multiplierLabel}
-          </label>
-          <div className="grid grid-cols-2 rounded-xl border border-white/15 bg-[#090b14] p-1">
+          </span>
+          <div role="group" aria-labelledby="qe-multiplier-label" className="grid grid-cols-2 rounded-xl border border-white/15 bg-[#090b14] p-1">
             {([1, 2] as const).map((mult) => (
               <button
                 key={mult}
                 type="button"
+                aria-pressed={question.points_multiplier === mult}
                 onClick={() => onChange({ ...question, points_multiplier: mult })}
                 className={`rounded-lg py-1.5 text-xs font-bold transition ${
                   question.points_multiplier === mult
@@ -146,10 +149,11 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
 
       {/* Prompt */}
       <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+        <label htmlFor="qe-prompt" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
           {dict.questionEditor.promptLabel}
         </label>
         <textarea
+          id="qe-prompt"
           rows={2}
           value={question.prompt}
           onChange={(e) => onChange({ ...question, prompt: e.target.value })}
@@ -161,11 +165,12 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       {/* Optional Media URL & Accessible Alt-Text */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-            <ImageIcon className="h-3.5 w-3.5" />
+          <label htmlFor="qe-media-url" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{dict.questionEditor.mediaUrlLabel}</span>
           </label>
           <input
+            id="qe-media-url"
             type="url"
             value={question.media_url ?? ''}
             onChange={(e) =>
@@ -177,10 +182,11 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+          <label htmlFor="qe-media-alt" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
             {dict.a11y.mediaAltLabel}
           </label>
           <input
+            id="qe-media-alt"
             type="text"
             value={question.media_alt ?? ''}
             onChange={(e) =>
@@ -250,16 +256,21 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                       onChange({ ...question, correct_answer: { optionId: opt.id } })
                     }
                     title={dict.questionEditor.markCorrectTitle}
+                    aria-pressed={isCorrect}
+                    aria-label={`${dict.questionEditor.markCorrectTitle}: ${
+                      opt.label || t(dict.questionEditor.choicePlaceholder, { index: idx + 1 })
+                    }`}
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                       isCorrect
                         ? 'border-emerald-300 bg-emerald-500 text-slate-950'
                         : 'border-white/15 bg-white/5 text-slate-400 hover:text-white'
                     }`}
                   >
-                    <Check className="h-5 w-5 stroke-[3]" />
+                    <Check className="h-5 w-5 stroke-[3]" aria-hidden="true" />
                   </button>
                   <input
                     type="text"
+                    aria-label={t(dict.questionEditor.choicePlaceholder, { index: idx + 1 })}
                     value={opt.label}
                     onChange={(e) => {
                       const nextOpts = question.options.map((o) =>
@@ -275,6 +286,12 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                   {question.options.length > 2 && (
                     <button
                       type="button"
+                      title={t(dict.dashboard.deleteAria, {
+                        title: opt.label || t(dict.questionEditor.choicePlaceholder, { index: idx + 1 }),
+                      })}
+                      aria-label={t(dict.dashboard.deleteAria, {
+                        title: opt.label || t(dict.questionEditor.choicePlaceholder, { index: idx + 1 }),
+                      })}
                       onClick={() => {
                         const filtered = question.options.filter((o) => o.id !== opt.id);
                         const nextCorrect =
@@ -287,7 +304,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                       }}
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -310,6 +327,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={isCorrect}
                   onClick={() =>
                     onChange({ ...question, correct_answer: { optionId: opt.id } })
                   }
@@ -375,6 +393,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 </span>
                 <input
                   type="text"
+                  aria-label={t(dict.questionEditor.stepPrefix, { index: idx + 1 })}
                   value={opt.label}
                   onChange={(e) => {
                     const nextOpts = question.options.map((o) =>
@@ -391,6 +410,12 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                 {question.options.length > 3 && (
                   <button
                     type="button"
+                    title={t(dict.dashboard.deleteAria, {
+                      title: opt.label || t(dict.questionEditor.stepPrefix, { index: idx + 1 }),
+                    })}
+                    aria-label={t(dict.dashboard.deleteAria, {
+                      title: opt.label || t(dict.questionEditor.stepPrefix, { index: idx + 1 }),
+                    })}
                     onClick={() => {
                       const nextOpts = question.options.filter((o) => o.id !== opt.id);
                       onChange({
@@ -401,7 +426,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
                     }}
                     className="rounded-lg p-1 text-slate-500 hover:text-rose-300"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -413,9 +438,9 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
       {question.type === 'type_answer' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <label htmlFor="qe-accepted-answers" className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               {dict.questionEditor.acceptedAnswersHeader}
-            </span>
+            </label>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
               <input
                 type="checkbox"
@@ -441,6 +466,7 @@ export function QuestionEditor({ question, onChange }: QuestionEditorProps) {
           </div>
 
           <input
+            id="qe-accepted-answers"
             type="text"
             value={(
               (question.correct_answer as { acceptedAnswers?: string[] })
