@@ -91,9 +91,10 @@ export class RoomChannel {
               const p = payload.new as Player;
               if (p.is_kicked) {
                 this.onEvent({ type: 'player_kicked', playerId: p.id });
-              } else {
-                this.onEvent({ type: 'sync_refresh' });
               }
+              // ⚡ Bolt: Do not emit sync_refresh on non-kick player UPDATEs (score/streak updates from
+              // submit_player_answer). Broadcasting sync_refresh to all N clients + Host caused an O(N^2)
+              // Supabase query storm (~2,700+ queries/question in a 30-player room); QUESTION_RESULT already fetches fresh players.
             }
           }
         )

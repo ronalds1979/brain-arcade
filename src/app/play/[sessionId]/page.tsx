@@ -60,6 +60,8 @@ function PlayRoomContent() {
   const [error, setError] = useState<string | null>(null);
 
   const channelRef = useRef<RoomChannel | null>(null);
+  const syncStateRef = useRef<(() => Promise<void>) | null>(null);
+  const playerIdRef = useRef(playerId);
   const playedResultSoundRef = useRef<string>('');
 
   // Recover playerId from sessionStorage if refreshed without query param
@@ -86,7 +88,9 @@ function PlayRoomContent() {
     const raw = game.questions[session.current_question_index] ?? null;
     if (!raw) return null;
     return getDisplayQuestion(raw, session.id, randomizeAnswers);
-  }, [game, randomizeAnswers, session]);
+    // ⚡ Bolt: Key on session?.id and current_question_index instead of the whole session object
+    // so the 2.5s safety poll does not recreate currentQuestion or restart the countdown effect.
+  }, [game, randomizeAnswers, session?.id, session?.current_question_index]);
 
   const effectiveTimeLimit = useMemo(() => {
     if (!currentQuestion) return null;
@@ -222,7 +226,17 @@ function PlayRoomContent() {
     t,
   ]);
 
+  useEffect(() => {
+    syncStateRef.current = syncState;
+  }, [syncState]);
+
+  useEffect(() => {
+    playerIdRef.current = playerId;
+  }, [playerId]);
+
   // Subscribe to RoomChannel + lightweight safety sync poll
+  // ⚡ Bolt: Keep syncState and playerId in refs so RoomChannel subscribes once per sessionId
+  // instead of tearing down and re-subscribing when `game` finishes loading.
   useEffect(() => {
     if (!sessionId) return;
     const channel = new RoomChannel(sessionId, (event) => {
@@ -233,29 +247,34 @@ function PlayRoomContent() {
           event.session.status === 'LEADERBOARD' ||
           event.session.status === 'PODIUM'
         ) {
-          syncState();
+          syncStateRef.current?.();
         }
-      } else if (event.type === 'player_kicked' && event.playerId === playerId) {
+      } else if (
+        event.type === 'player_kicked' &&
+        event.playerId === playerIdRef.current
+      ) {
         setPlayers((prev) =>
           prev.map((p) =>
             p.id === event.playerId ? { ...p, is_kicked: true } : p
           )
         );
       } else if (event.type === 'sync_refresh') {
-        syncState();
+        syncStateRef.current?.();
       }
     });
     channel.subscribe();
     channelRef.current = channel;
 
-    const poll = setInterval(syncState, 2500);
+    const poll = setInterval(() => {
+      syncStateRef.current?.();
+    }, 2500);
 
     return () => {
       clearInterval(poll);
       channel.unsubscribe();
       channelRef.current = null;
     };
-  }, [playerId, sessionId, syncState]);
+  }, [sessionId]);
 
   // Active question local countdown bar (if timed)
   useEffect(() => {
@@ -299,7 +318,6 @@ function PlayRoomContent() {
     dict.a11y.secondsRemainingAnnounce,
     effectiveTimeLimit,
     prefs.hapticsEnabled,
-    session,
     session?.question_started_at,
     session?.status,
     t,
