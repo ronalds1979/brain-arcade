@@ -60,8 +60,10 @@ function PlayRoomContent() {
   const [error, setError] = useState<string | null>(null);
 
   const channelRef = useRef<RoomChannel | null>(null);
-  const syncStateRef = useRef<(() => Promise<void>) | null>(null);
+  const syncStateRef = useRef<((opts?: { includePlayers?: boolean }) => Promise<void>) | null>(null);
   const playerIdRef = useRef(playerId);
+  const sessionStatusRef = useRef<GameSession['status'] | undefined>(undefined);
+  const myAnswerRef = useRef<PlayerAnswer | null>(null);
   const playedResultSoundRef = useRef<string>('');
 
   // Recover playerId from sessionStorage if refreshed without query param
@@ -107,30 +109,68 @@ function PlayRoomContent() {
     return ranked.find((p) => p.id === playerId)?.rank ?? null;
   }, [playerId, players]);
 
-  const syncState = useCallback(async () => {
-    try {
-      const [sess, pList] = await Promise.all([
-        repository.getSessionById(sessionId),
-        repository.listPlayers(sessionId),
-      ]);
-      if (sess) setSession(sess);
-      setPlayers(pList);
+  const syncState = useCallback(
+    async (opts?: { includePlayers?: boolean }) => {
+      try {
+        // ⚡ Bolt: During QUESTION_INTRO and ACTIVE_QUESTION the player screen only shows `me`
+        // (updated locally on submit; kicks arrive via Realtime), so skip redundant listPlayers()
+        // polling unless requested or transitioning into a ranking/roster phase.
+        const currentStatus = sessionStatusRef.current;
+        const shouldFetchPlayersEagerly =
+          Boolean(opts?.includePlayers) ||
+          (currentStatus !== 'QUESTION_INTRO' && currentStatus !== 'ACTIVE_QUESTION');
 
-      if (sess && game && playerId) {
-        const q = game.questions[sess.current_question_index];
-        if (q) {
-          const qAnswers = await repository.listAnswersForQuestion(sessionId, q.id);
-          const mine = qAnswers.find((a) => a.player_id === playerId) ?? null;
-          setMyAnswer(mine);
-          if (mine) {
-            setSubmittedPayload(mine.answer_payload);
+        const [sess, eagerPlayers] = await Promise.all([
+          repository.getSessionById(sessionId),
+          shouldFetchPlayersEagerly
+            ? repository.listPlayers(sessionId)
+            : Promise.resolve(null),
+        ]);
+
+        if (sess) {
+          sessionStatusRef.current = sess.status;
+          setSession(sess);
+        }
+
+        if (eagerPlayers !== null) {
+          setPlayers(eagerPlayers);
+        } else if (
+          sess &&
+          sess.status !== 'QUESTION_INTRO' &&
+          sess.status !== 'ACTIVE_QUESTION'
+        ) {
+          const pList = await repository.listPlayers(sessionId);
+          setPlayers(pList);
+        }
+
+        // ⚡ Bolt: Only fetch the current player's single answer row (not all N players' answers),
+        // and skip altogether outside answer/result phases or once myAnswer for this question is cached.
+        if (
+          sess &&
+          game &&
+          playerId &&
+          (sess.status === 'ACTIVE_QUESTION' || sess.status === 'QUESTION_RESULT')
+        ) {
+          const q = game.questions[sess.current_question_index];
+          if (q && myAnswerRef.current?.question_id !== q.id) {
+            const mine = await repository.getPlayerAnswerForQuestion(
+              sessionId,
+              playerId,
+              q.id
+            );
+            myAnswerRef.current = mine;
+            setMyAnswer(mine);
+            if (mine) {
+              setSubmittedPayload(mine.answer_payload);
+            }
           }
         }
+      } catch {
+        // Ignore transient poll errors
       }
-    } catch {
-      // Ignore transient poll errors
-    }
-  }, [game, playerId, sessionId]);
+    },
+    [game, playerId, sessionId]
+  );
 
   // Initial load
   useEffect(() => {
@@ -172,6 +212,7 @@ function PlayRoomContent() {
     if (!session || !currentQuestion) return;
     if (session.status === 'QUESTION_INTRO') {
       setSubmittedPayload(null);
+      myAnswerRef.current = null;
       setMyAnswer(null);
       if (game) {
         setLiveAnnouncement(
@@ -234,6 +275,14 @@ function PlayRoomContent() {
     playerIdRef.current = playerId;
   }, [playerId]);
 
+  useEffect(() => {
+    sessionStatusRef.current = session?.status;
+  }, [session?.status]);
+
+  useEffect(() => {
+    myAnswerRef.current = myAnswer;
+  }, [myAnswer]);
+
   // Subscribe to RoomChannel + lightweight safety sync poll
   // ⚡ Bolt: Keep syncState and playerId in refs so RoomChannel subscribes once per sessionId
   // instead of tearing down and re-subscribing when `game` finishes loading.
@@ -241,13 +290,14 @@ function PlayRoomContent() {
     if (!sessionId) return;
     const channel = new RoomChannel(sessionId, (event) => {
       if (event.type === 'state_changed') {
+        sessionStatusRef.current = event.session.status;
         setSession(event.session);
         if (
           event.session.status === 'QUESTION_RESULT' ||
           event.session.status === 'LEADERBOARD' ||
           event.session.status === 'PODIUM'
         ) {
-          syncStateRef.current?.();
+          syncStateRef.current?.({ includePlayers: true });
         }
       } else if (
         event.type === 'player_kicked' &&
@@ -259,7 +309,7 @@ function PlayRoomContent() {
           )
         );
       } else if (event.type === 'sync_refresh') {
-        syncStateRef.current?.();
+        syncStateRef.current?.({ includePlayers: true });
       }
     });
     channel.subscribe();
@@ -360,12 +410,30 @@ function PlayRoomContent() {
         pointsAwarded: pts.pointsAwarded,
         newStreak: pts.newStreak,
       });
+      // ⚡ Bolt: Apply saved answer + score delta locally instead of firing syncState()
+      // (which previously triggered 3 extra queries per player right at submission peak).
+      const isNewAnswer = myAnswerRef.current?.id !== saved.id;
+      myAnswerRef.current = saved;
       setMyAnswer(saved);
+      if (isNewAnswer) {
+        setPlayers((prev) =>
+          prev.map((p) =>
+            p.id === me.id
+              ? {
+                  ...p,
+                  score: p.score + saved.points_awarded,
+                  streak: saved.streak_at_answer,
+                  best_streak: Math.max(p.best_streak, saved.streak_at_answer),
+                  correct_count: p.correct_count + (saved.is_correct ? 1 : 0),
+                }
+              : p
+          )
+        );
+      }
       await channelRef.current?.emit({
         type: 'answer_submitted',
         answer: saved,
       });
-      await syncState();
     } catch (err) {
       setError(err instanceof Error ? err.message : dict.play.submitError);
     }

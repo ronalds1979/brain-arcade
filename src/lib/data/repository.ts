@@ -972,4 +972,33 @@ export const repository = {
       (a) => a.session_id === sessionId && a.question_id === questionId
     );
   },
+
+  async getPlayerAnswerForQuestion(
+    sessionId: string,
+    playerId: string,
+    questionId: string
+  ): Promise<PlayerAnswer | null> {
+    if (isSupabaseConfigured()) {
+      const supabase = getSupabaseBrowserClient()!;
+      const { data, error } = await supabase
+        .from('player_answers')
+        .select('*')
+        .eq('session_id', sessionId)
+        .eq('player_id', playerId)
+        .eq('question_id', questionId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as PlayerAnswer) ?? null;
+    }
+
+    const store = readLocalStore();
+    return (
+      store.answers.find(
+        (a) =>
+          a.session_id === sessionId &&
+          a.player_id === playerId &&
+          a.question_id === questionId
+      ) ?? null
+    );
+  },
 };
