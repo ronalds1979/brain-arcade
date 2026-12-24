@@ -26,6 +26,7 @@ import { repository } from '@/lib/data/repository';
 import { RoomChannel } from '@/lib/realtime/room-channel';
 import { getNextState } from '@/lib/game/state-machine';
 import { getDisplayQuestion } from '@/lib/game/pin';
+import { sanitizeMediaUrl } from '@/lib/security/media-url';
 import { buildAnswerDistribution, calculatePoints, gradeAnswer } from '@/lib/game/scoring';
 import { getAvatarById, getRandomAvatar } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
@@ -862,13 +863,17 @@ export default function HostRoomPage() {
                   autoPlay={prefs.autoReadAloud}
                 />
               </h1>
-              {currentQuestion.media_url && (
-                <img
-                  src={currentQuestion.media_url}
-                  alt={currentQuestion.media_alt || dict.host.questionVisualAlt}
-                  className="mx-auto max-h-60 rounded-2xl border border-white/10 object-contain"
-                />
-              )}
+              {(() => {
+                const safeMediaUrl = sanitizeMediaUrl(currentQuestion.media_url);
+                return safeMediaUrl ? (
+                  <img
+                    src={safeMediaUrl}
+                    alt={currentQuestion.media_alt || dict.host.questionVisualAlt}
+                    referrerPolicy="no-referrer"
+                    className="mx-auto max-h-60 rounded-2xl border border-white/10 object-contain"
+                  />
+                ) : null;
+              })()}
             </div>
 
             <AnswerTiles

@@ -3,6 +3,7 @@
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { createId, generateGamePin } from '@/lib/game/pin';
+import { sanitizeMediaUrl } from '@/lib/security/media-url';
 import {
   buildStarterGame,
   type StarterTemplateMeta,
@@ -444,7 +445,7 @@ export const repository = {
         order_index: idx,
         type: q.type,
         prompt: q.prompt,
-        media_url: q.media_url ?? null,
+        media_url: sanitizeMediaUrl(q.media_url),
         media_alt: q.media_alt ?? null,
         time_limit: q.time_limit,
         points_multiplier: q.points_multiplier,
@@ -479,6 +480,7 @@ export const repository = {
       ...q,
       game_id: game.id,
       order_index: index,
+      media_url: sanitizeMediaUrl(q.media_url),
     }));
 
     if (isSupabaseConfigured()) {
@@ -512,7 +514,7 @@ export const repository = {
           order_index: q.order_index,
           type: q.type,
           prompt: q.prompt,
-          media_url: q.media_url || null,
+          media_url: sanitizeMediaUrl(q.media_url),
           media_alt: q.media_alt || null,
           time_limit: q.time_limit,
           points_multiplier: q.points_multiplier,
@@ -577,7 +579,7 @@ export const repository = {
         order_index: idx,
         type: q.type,
         prompt: q.prompt,
-        media_url: q.media_url ?? null,
+        media_url: sanitizeMediaUrl(q.media_url),
         media_alt: q.media_alt ?? null,
         time_limit: q.time_limit,
         points_multiplier: q.points_multiplier,

@@ -15,6 +15,7 @@ import {
 import { repository } from '@/lib/data/repository';
 import { RoomChannel } from '@/lib/realtime/room-channel';
 import { getDisplayQuestion } from '@/lib/game/pin';
+import { sanitizeMediaUrl } from '@/lib/security/media-url';
 import { calculatePoints, gradeAnswer, rankPlayers } from '@/lib/game/scoring';
 import { getAvatarById } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
@@ -576,13 +577,17 @@ function PlayRoomContent() {
                   autoPlay={prefs.autoReadAloud}
                 />
               </h2>
-              {currentQuestion.media_url && (
-                <img
-                  src={currentQuestion.media_url}
-                  alt={currentQuestion.media_alt || dict.host.questionVisualAlt}
-                  className="mx-auto max-h-44 rounded-xl object-contain"
-                />
-              )}
+              {(() => {
+                const safeMediaUrl = sanitizeMediaUrl(currentQuestion.media_url);
+                return safeMediaUrl ? (
+                  <img
+                    src={safeMediaUrl}
+                    alt={currentQuestion.media_alt || dict.host.questionVisualAlt}
+                    referrerPolicy="no-referrer"
+                    className="mx-auto max-h-44 rounded-xl object-contain"
+                  />
+                ) : null;
+              })()}
             </div>
 
             {submittedPayload ? (
