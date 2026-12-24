@@ -7,7 +7,6 @@ import {
   Accessibility,
   Ban,
   CheckCircle2,
-  Clock,
   Flame,
   Gamepad2,
   XCircle,
@@ -20,6 +19,7 @@ import { calculatePoints, gradeAnswer, rankPlayers } from '@/lib/game/scoring';
 import { getAvatarById } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
 import { AnswerTiles } from '@/components/live/AnswerTiles';
+import { PlayerCountdownBar } from '@/components/live/CountdownRing';
 import { LeaderboardView } from '@/components/live/LeaderboardView';
 import { PodiumView } from '@/components/live/PodiumView';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
@@ -54,7 +54,6 @@ function PlayRoomContent() {
     null
   );
   const [myAnswer, setMyAnswer] = useState<PlayerAnswer | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(0);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -326,53 +325,6 @@ function PlayRoomContent() {
     };
   }, [sessionId]);
 
-  // Active question local countdown bar (if timed)
-  useEffect(() => {
-    if (!session || session.status !== 'ACTIVE_QUESTION' || !currentQuestion) return;
-
-    setLiveAnnouncement(currentQuestion.prompt);
-
-    if (effectiveTimeLimit === null) {
-      setSecondsLeft(0);
-      return;
-    }
-
-    const totalSec = effectiveTimeLimit;
-    const startedMs = session.question_started_at
-      ? new Date(session.question_started_at).getTime()
-      : Date.now();
-    let announced10 = false;
-    let announced5 = false;
-
-    const tick = () => {
-      const elapsedSec = (Date.now() - startedMs) / 1000;
-      const remaining = Math.max(0, totalSec - elapsedSec);
-      setSecondsLeft(remaining);
-
-      const ceilSec = Math.ceil(remaining);
-      if (ceilSec === 10 && !announced10) {
-        announced10 = true;
-        setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 10 }));
-      }
-      if (ceilSec === 5 && !announced5) {
-        announced5 = true;
-        triggerHaptic('urgent', prefs.hapticsEnabled);
-        setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 5 }));
-      }
-    };
-    tick();
-    const interval = setInterval(tick, 200);
-    return () => clearInterval(interval);
-  }, [
-    currentQuestion,
-    dict.a11y.secondsRemainingAnnounce,
-    effectiveTimeLimit,
-    prefs.hapticsEnabled,
-    session?.question_started_at,
-    session?.status,
-    t,
-  ]);
-
   const handleSubmitAnswer = async (payload: AnswerPayload) => {
     if (!session || !currentQuestion || !me || myAnswer || submittedPayload) {
       return;
@@ -595,44 +547,26 @@ function PlayRoomContent() {
         {session.status === 'ACTIVE_QUESTION' && currentQuestion && (
           <div className="space-y-5">
             {/* Progress Bar */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-300">
-                  {t(dict.host.questionCompact, {
-                    current: session.current_question_index + 1,
-                    total: game.questions.length,
-                  })}
-                </span>
-                {effectiveTimeLimit === null ? (
-                  <span className="inline-flex items-center gap-1 font-mono text-cyan-300">
-                    <Clock className="h-3.5 w-3.5" />
-                    {dict.a11y.untimedBadge}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-mono text-cyan-300">
-                    <Clock className="h-3.5 w-3.5" />
-                    {Math.ceil(secondsLeft)}s
-                  </span>
-                )}
-              </div>
-              {effectiveTimeLimit !== null && (
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={`h-full rounded-full transition-all duration-200 ${
-                      secondsLeft <= 5
-                        ? 'bg-rose-500'
-                        : 'bg-gradient-to-r from-violet-500 to-cyan-400'
-                    }`}
-                    style={{
-                      width: `${Math.max(
-                        0,
-                        Math.min(100, (secondsLeft / effectiveTimeLimit) * 100)
-                      )}%`,
-                    }}
-                  />
-                </div>
-              )}
-            </div>
+            <PlayerCountdownBar
+              key={currentQuestion.id}
+              startedAt={session.question_started_at}
+              totalSeconds={effectiveTimeLimit ?? currentQuestion.time_limit}
+              untimed={effectiveTimeLimit === null}
+              prompt={currentQuestion.prompt}
+              questionLabel={t(dict.host.questionCompact, {
+                current: session.current_question_index + 1,
+                total: game.questions.length,
+              })}
+              untimedLabel={dict.a11y.untimedBadge}
+              announce10Text={t(dict.a11y.secondsRemainingAnnounce, { sec: 10 })}
+              announce5Text={t(dict.a11y.secondsRemainingAnnounce, { sec: 5 })}
+              onAnnounce={setLiveAnnouncement}
+              onUrgentSecond={(ceilSec) => {
+                if (ceilSec === 5) {
+                  triggerHaptic('urgent', prefs.hapticsEnabled);
+                }
+              }}
+            />
 
             {/* Question Prompt shown directly on player device with Read-Aloud */}
             <div className="rounded-2xl border border-white/10 bg-[#121629]/95 p-5 text-center space-y-3">

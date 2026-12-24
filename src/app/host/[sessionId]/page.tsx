@@ -29,7 +29,7 @@ import { getDisplayQuestion } from '@/lib/game/pin';
 import { buildAnswerDistribution, calculatePoints, gradeAnswer } from '@/lib/game/scoring';
 import { getAvatarById, getRandomAvatar } from '@/lib/game/avatars';
 import { soundFx } from '@/lib/audio/sound-fx';
-import { CountdownRing } from '@/components/live/CountdownRing';
+import { LiveCountdownRing } from '@/components/live/CountdownRing';
 import { AnswerTiles } from '@/components/live/AnswerTiles';
 import { ResultChart } from '@/components/live/ResultChart';
 import { LeaderboardView } from '@/components/live/LeaderboardView';
@@ -64,7 +64,6 @@ export default function HostRoomPage() {
   const [copied, setCopied] = useState(false);
   const [muted, setMuted] = useState(false);
   const [introCount, setIntroCount] = useState(3);
-  const [secondsLeft, setSecondsLeft] = useState(0);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +87,8 @@ export default function HostRoomPage() {
     const raw = game.questions[session.current_question_index] ?? null;
     if (!raw) return null;
     return getDisplayQuestion(raw, session.id, randomizeAnswers);
-  }, [game, randomizeAnswers, session]);
+    // ⚡ Bolt: Key on session?.id and current_question_index so session reference updates don't re-shuffle options.
+  }, [game, randomizeAnswers, session?.id, session?.current_question_index]);
 
   const effectiveTimeLimit = useMemo(() => {
     if (!currentQuestion) return null;
@@ -100,7 +100,7 @@ export default function HostRoomPage() {
     const base =
       process.env.NEXT_PUBLIC_APP_URL?.trim() || window.location.origin;
     return `${base.replace(/\/$/, '')}/join?pin=${session.pin}`;
-  }, [session]);
+  }, [session?.pin]);
 
   useEffect(() => {
     setMuted(soundFx.isMuted());
@@ -340,64 +340,6 @@ export default function HostRoomPage() {
     dict.host.questionCounter,
     game,
     session?.current_question_index,
-    session?.status,
-    t,
-    transitionTo,
-  ]);
-
-  // ACTIVE_QUESTION countdown timer (skipped if untimed)
-  useEffect(() => {
-    if (!session || session.status !== 'ACTIVE_QUESTION' || !currentQuestion) return;
-
-    setLiveAnnouncement(currentQuestion.prompt);
-
-    if (effectiveTimeLimit === null) {
-      setSecondsLeft(0);
-      return;
-    }
-
-    const totalSec = effectiveTimeLimit;
-    const startedMs = session.question_started_at
-      ? new Date(session.question_started_at).getTime()
-      : Date.now();
-    let lastUrgentTick = -1;
-    let announced10 = false;
-
-    const tick = () => {
-      const elapsedSec = (Date.now() - startedMs) / 1000;
-      const remaining = Math.max(0, totalSec - elapsedSec);
-      setSecondsLeft(remaining);
-
-      const ceilSec = Math.ceil(remaining);
-      if (ceilSec === 10 && !announced10) {
-        announced10 = true;
-        setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 10 }));
-      }
-      if (ceilSec <= 5 && ceilSec >= 1 && ceilSec !== lastUrgentTick) {
-        lastUrgentTick = ceilSec;
-        soundFx.playTimerUrgent();
-        if (ceilSec === 5) {
-          triggerHaptic('urgent', prefs.hapticsEnabled);
-          setLiveAnnouncement(t(dict.a11y.secondsRemainingAnnounce, { sec: 5 }));
-        }
-      }
-
-      if (remaining <= 0) {
-        transitionTo('QUESTION_RESULT', session.current_question_index);
-      }
-    };
-
-    tick();
-    const interval = setInterval(tick, 200);
-    return () => clearInterval(interval);
-  }, [
-    currentQuestion,
-    dict.a11y.secondsRemainingAnnounce,
-    effectiveTimeLimit,
-    prefs.hapticsEnabled,
-    session,
-    session?.current_question_index,
-    session?.question_started_at,
     session?.status,
     t,
     transitionTo,
@@ -881,10 +823,24 @@ export default function HostRoomPage() {
                   </p>
                 </div>
 
-                <CountdownRing
-                  secondsLeft={secondsLeft}
+                <LiveCountdownRing
+                  key={currentQuestion.id}
+                  startedAt={session.question_started_at}
                   totalSeconds={effectiveTimeLimit ?? currentQuestion.time_limit}
                   untimed={effectiveTimeLimit === null}
+                  prompt={currentQuestion.prompt}
+                  announce10Text={t(dict.a11y.secondsRemainingAnnounce, { sec: 10 })}
+                  announce5Text={t(dict.a11y.secondsRemainingAnnounce, { sec: 5 })}
+                  onAnnounce={setLiveAnnouncement}
+                  onUrgentSecond={(ceilSec) => {
+                    soundFx.playTimerUrgent();
+                    if (ceilSec === 5) {
+                      triggerHaptic('urgent', prefs.hapticsEnabled);
+                    }
+                  }}
+                  onTimeUp={() =>
+                    transitionTo('QUESTION_RESULT', session.current_question_index)
+                  }
                 />
 
                 <button
