@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -28,6 +28,24 @@ export default function DashboardPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
+  const deleteBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const restoreDeleteFocusIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (confirmDeleteId) {
+      cancelDeleteBtnRef.current?.focus();
+    } else if (restoreDeleteFocusIdRef.current) {
+      const targetId = restoreDeleteFocusIdRef.current;
+      restoreDeleteFocusIdRef.current = null;
+      deleteBtnRefs.current[targetId]?.focus();
+    }
+  }, [confirmDeleteId]);
+
+  const cancelDeleteConfirmation = useCallback((gameId: string) => {
+    restoreDeleteFocusIdRef.current = gameId;
+    setConfirmDeleteId(null);
+  }, []);
 
   const loadGames = useCallback(async (creatorId: string) => {
     const list = await repository.listGames(creatorId);
@@ -297,21 +315,43 @@ export default function DashboardPage() {
                       {dict.dashboard.duplicateBtn}
                     </button>
                     {confirmDeleteId === game.id ? (
-                      <button
-                        type="button"
-                        disabled={busyId !== null}
-                        onClick={() => handleDelete(game.id)}
-                        className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white hover:bg-rose-500"
+                      <div
+                        role="group"
+                        aria-label={t(dict.dashboard.deleteAria, { title: game.title })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape' && busyId === null) {
+                            e.stopPropagation();
+                            cancelDeleteConfirmation(game.id);
+                          }
+                        }}
+                        className="flex items-center gap-1.5"
                       >
-                        {dict.dashboard.confirmDeleteBtn}
-                      </button>
+                        <button
+                          ref={cancelDeleteBtnRef}
+                          type="button"
+                          disabled={busyId !== null}
+                          onClick={() => cancelDeleteConfirmation(game.id)}
+                          className="rounded-xl border border-white/15 bg-white/5 px-2.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-50"
+                        >
+                          {dict.common.cancel}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId !== null}
+                          aria-busy={busyId === `del-${game.id}`}
+                          onClick={() => handleDelete(game.id)}
+                          className="rounded-xl bg-rose-600 px-2.5 py-2 text-xs font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+                        >
+                          {dict.dashboard.confirmDeleteBtn}
+                        </button>
+                      </div>
                     ) : (
                       <button
+                        ref={(el) => { deleteBtnRefs.current[game.id] = el; }}
                         type="button"
                         onClick={() => setConfirmDeleteId(game.id)}
-                        aria-label={t(dict.dashboard.deleteAria, {
-                          title: game.title,
-                        })}
+                        aria-label={t(dict.dashboard.deleteAria, { title: game.title })}
+                        title={t(dict.dashboard.deleteAria, { title: game.title })}
                         className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
