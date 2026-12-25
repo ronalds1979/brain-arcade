@@ -60,6 +60,48 @@ describe('POST /api/ai/generate-questions security guards', () => {
     }
   });
 
+  it('rejects oversized JSON request payloads with 413 and omits schema details on 400', async () => {
+    const originalKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-key-not-used';
+    try {
+      const oversizedReq = new Request('http://localhost:3000/api/ai/generate-questions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.100',
+          Origin: 'http://localhost:3000',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({ topicOrText: 'a'.repeat(40_000) }),
+      });
+      const oversizedRes = await POST(oversizedReq);
+      expect(oversizedRes.status).toBe(413);
+      expect(oversizedRes.headers.get('cache-control')).toBe('private, no-store');
+
+      const invalidReq = new Request('http://localhost:3000/api/ai/generate-questions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.101',
+          Origin: 'http://localhost:3000',
+          'Sec-Fetch-Site': 'same-origin',
+        },
+        body: JSON.stringify({ topicOrText: 'x' }),
+      });
+      const invalidRes = await POST(invalidReq);
+      expect(invalidRes.status).toBe(400);
+      expect(invalidRes.headers.get('cache-control')).toBe('private, no-store');
+      const payload = (await invalidRes.json()) as Record<string, unknown>;
+      expect(payload.details).toBeUndefined();
+    } finally {
+      if (originalKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = originalKey;
+      }
+    }
+  });
+
   it('configures baseline HTTP security headers and disables X-Powered-By in next.config.ts', async () => {
     expect(nextConfig.poweredByHeader).toBe(false);
     const rules = await nextConfig.headers?.();

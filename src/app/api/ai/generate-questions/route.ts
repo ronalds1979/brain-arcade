@@ -219,11 +219,41 @@ function normalizeGeneratedQuestions(
   });
 }
 
+const MAX_REQUEST_BODY_BYTES = 32 * 1024;
+const GEMINI_TIMEOUT_MS = 30_000;
+const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const;
+
+class PayloadTooLargeError extends Error {}
+
+// 🛡️ Sentinel: Cap incoming JSON payload bytes before parsing to prevent memory exhaustion DoS
+async function readBoundedJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    throw new PayloadTooLargeError();
+  }
+  if (!request.body) throw new SyntaxError('Empty request body');
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    totalBytes += value.byteLength;
+    if (totalBytes > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw new PayloadTooLargeError();
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       { error: 'Cross-origin request blocked.' },
-      { status: 403, headers: { 'Cache-Control': 'private, no-store' } }
+      { status: 403, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -253,16 +283,25 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body.' }, { status: 400 });
+    body = await readBoundedJsonBody(request, MAX_REQUEST_BODY_BYTES);
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return NextResponse.json(
+        { error: 'Request payload too large.' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      );
+    }
+    return NextResponse.json(
+      { error: 'Invalid JSON request body.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 
   const parsedReq = RequestSchema.safeParse(body);
   if (!parsedReq.success) {
     return NextResponse.json(
-      { error: 'Invalid parameters.', details: parsedReq.error.flatten() },
-      { status: 400 }
+      { error: 'Invalid parameters.' },
+      { status: 400, headers: NO_STORE_HEADERS }
     );
   }
 
@@ -296,6 +335,9 @@ export async function POST(request: Request) {
         mime_type: 'application/json',
         schema: RESPONSE_JSON_SCHEMA,
       },
+    }, {
+      // 🛡️ Sentinel: Enforce a wall-clock timeout on upstream Gemini generation to prevent hung handlers
+      timeout_ms: GEMINI_TIMEOUT_MS,
     });
 
     const rawText = interaction.output_text;
