@@ -113,15 +113,22 @@ export default function HostRoomPage() {
       if (!sess) return;
       setSession(sess);
 
-      const pList = await repository.listPlayers(sessionId);
-      setPlayers(pList);
+      const q =
+        game &&
+        (sess.status === 'ACTIVE_QUESTION' || sess.status === 'QUESTION_RESULT')
+          ? game.questions[sess.current_question_index]
+          : undefined;
 
-      if (game) {
-        const q = game.questions[sess.current_question_index];
-        if (q) {
-          const ansList = await repository.listAnswersForQuestion(sessionId, q.id);
-          setAnswers(ansList);
-        }
+      // ⚡ Bolt: Fetch players and answers concurrently, and skip answer queries outside answer/result phases.
+      const [pList, ansList] = await Promise.all([
+        repository.listPlayers(sessionId),
+        q
+          ? repository.listAnswersForQuestion(sessionId, q.id)
+          : Promise.resolve(null),
+      ]);
+      setPlayers(pList);
+      if (ansList !== null) {
+        setAnswers(ansList);
       }
     },
     [game, sessionId]
@@ -141,18 +148,24 @@ export default function HostRoomPage() {
         }
         setSession(sess);
 
-        const loadedGame = await repository.getGameWithQuestions(sess.game_id);
+        // ⚡ Bolt: Parallelize game+questions and player roster fetches, and only fetch answers when in answer/result phases.
+        const [loadedGame, pList] = await Promise.all([
+          repository.getGameWithQuestions(sess.game_id),
+          repository.listPlayers(sessionId),
+        ]);
         if (!active) return;
         setGame(loadedGame);
-
-        const pList = await repository.listPlayers(sessionId);
-        if (!active) return;
         setPlayers(pList);
 
-        const q = loadedGame?.questions[sess.current_question_index];
-        if (q) {
-          const ansList = await repository.listAnswersForQuestion(sessionId, q.id);
-          if (active) setAnswers(ansList);
+        if (
+          sess.status === 'ACTIVE_QUESTION' ||
+          sess.status === 'QUESTION_RESULT'
+        ) {
+          const q = loadedGame?.questions[sess.current_question_index];
+          if (q) {
+            const ansList = await repository.listAnswersForQuestion(sessionId, q.id);
+            if (active) setAnswers(ansList);
+          }
         }
       } catch (err) {
         if (active) {

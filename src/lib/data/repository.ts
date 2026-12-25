@@ -301,19 +301,20 @@ export const repository = {
   async getGameWithQuestions(gameId: string): Promise<GameWithQuestions | null> {
     if (isSupabaseConfigured()) {
       const supabase = getSupabaseBrowserClient()!;
-      const { data: game, error: gameErr } = await supabase
-        .from('games')
-        .select('*')
-        .eq('id', gameId)
-        .maybeSingle();
+      // ⚡ Bolt: Fetch game metadata and ordered questions concurrently to eliminate a sequential network round-trip.
+      const [
+        { data: game, error: gameErr },
+        { data: questions, error: qErr },
+      ] = await Promise.all([
+        supabase.from('games').select('*').eq('id', gameId).maybeSingle(),
+        supabase
+          .from('questions')
+          .select('*')
+          .eq('game_id', gameId)
+          .order('order_index', { ascending: true }),
+      ]);
       if (gameErr) throw new Error(gameErr.message);
       if (!game) return null;
-
-      const { data: questions, error: qErr } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('game_id', gameId)
-        .order('order_index', { ascending: true });
       if (qErr) throw new Error(qErr.message);
 
       return {
