@@ -253,15 +253,18 @@ function StudioContent() {
           <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
             <Link
               href="/dashboard"
-              className="mt-1 sm:mt-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
+              aria-label={dict.common.backToDashboard}
+              title={dict.common.backToDashboard}
+              className="mt-1 sm:mt-0 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             </Link>
             <div className="flex-1 min-w-0 space-y-2">
               <input
                 type="text"
                 value={game.title}
                 onChange={(e) => setGame({ ...game, title: e.target.value })}
+                aria-label={dict.studio.gameTitlePlaceholder}
                 placeholder={dict.studio.gameTitlePlaceholder}
                 className="w-full bg-transparent font-display text-xl sm:text-2xl font-bold text-white focus:outline-none border-b border-transparent focus:border-violet-400 pb-0.5"
               />
@@ -270,6 +273,7 @@ function StudioContent() {
                   type="text"
                   value={game.category}
                   onChange={(e) => setGame({ ...game, category: e.target.value })}
+                  aria-label={dict.studio.categoryPlaceholder}
                   placeholder={dict.studio.categoryPlaceholder}
                   className="w-32 rounded-lg border border-white/10 bg-[#090b14] px-2.5 py-1.5 text-xs font-semibold text-slate-200 focus:border-violet-400 focus:outline-none"
                 />
@@ -297,7 +301,7 @@ function StudioContent() {
                   })}
                 </span>
                 {statusMsg && (
-                  <span className="text-xs font-bold text-emerald-300">{statusMsg}</span>
+                  <span role="status" aria-live="polite" className="text-xs font-bold text-emerald-300">{statusMsg}</span>
                 )}
               </div>
             </div>
@@ -431,7 +435,7 @@ function StudioContent() {
         )}
 
         {error && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
+          <div role="alert" className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
             {error}
           </div>
         )}
@@ -457,62 +461,77 @@ function StudioContent() {
             <div className="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-x-visible pb-2 lg:pb-0">
               {questions.map((q, idx) => {
                 const isSelected = idx === selectedIndex;
+                const qLabel = t(dict.studio.questionShort, { index: idx + 1 });
                 return (
                   <div
                     key={q.id}
-                    className={`min-w-[210px] lg:min-w-0 rounded-2xl border p-3 transition cursor-pointer ${
+                    className={`min-w-[210px] lg:min-w-0 rounded-2xl border p-3 transition ${
                       isSelected
                         ? 'border-cyan-400 bg-cyan-500/15 shadow-lg shadow-cyan-500/10'
                         : 'border-white/10 bg-[#121629]/80 hover:border-white/20'
                     }`}
-                    onClick={() => setSelectedIndex(idx)}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-mono text-xs font-bold text-cyan-300">
-                        {t(dict.studio.questionShort, { index: idx + 1 })} ·{' '}
-                        {shortTypeLabel(q.type)}
-                      </span>
-                      <div
-                        className="flex items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIndex(idx)}
+                        aria-current={isSelected ? 'true' : undefined}
+                        className="text-left font-mono text-xs font-bold text-cyan-300 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                       >
+                        {qLabel} ·{' '}
+                        {shortTypeLabel(q.type)}
+                      </button>
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => moveQuestion(idx, -1)}
                           disabled={idx === 0}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30"
+                          aria-label={t(dict.live.moveUpAria, { label: qLabel })}
+                          title={t(dict.live.moveUpAria, { label: qLabel })}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                         >
-                          <ArrowUp className="h-4 w-4" />
+                          <ArrowUp className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveQuestion(idx, 1)}
                           disabled={idx === questions.length - 1}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30"
+                          aria-label={t(dict.live.moveDownAria, { label: qLabel })}
+                          title={t(dict.live.moveDownAria, { label: qLabel })}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                         >
-                          <ArrowDown className="h-4 w-4" />
+                          <ArrowDown className="h-4 w-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           onClick={() => duplicateQuestion(idx)}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10"
+                          aria-label={`${dict.dashboard.duplicateBtn} ${qLabel}`}
+                          title={dict.dashboard.duplicateBtn}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                         >
-                          <Copy className="h-4 w-4" />
+                          <Copy className="h-4 w-4" aria-hidden="true" />
                         </button>
                         {questions.length > 1 && (
                           <button
                             type="button"
                             onClick={() => deleteQuestion(idx)}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-300"
+                            aria-label={t(dict.dashboard.deleteAria, { title: qLabel })}
+                            title={t(dict.dashboard.deleteAria, { title: qLabel })}
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-rose-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
                           </button>
                         )}
                       </div>
                     </div>
-                    <p className="text-sm font-semibold text-white line-clamp-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIndex(idx)}
+                      aria-current={isSelected ? 'true' : undefined}
+                      className="w-full text-left text-sm font-semibold text-white line-clamp-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                    >
                       {q.prompt || dict.studio.untitledQuestion}
-                    </p>
+                    </button>
                   </div>
                 );
               })}
